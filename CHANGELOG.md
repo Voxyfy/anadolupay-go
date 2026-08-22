@@ -60,6 +60,28 @@ kurmak ve onu ağ çağrısı yapmayan bir sürücüyle uçtan uca kanıtlamak.
   sorgusu ve ACS yönlendirmesi, gömülü ACS formu çıkarma, prmstr form
   alanı içinde XML, iade, iptal, provizyon kapama, ayrı uçtan durum
   sorgusu, tekrarlayan ödeme.
+- `gateway/payfor` — QNB Finansbank/Enpara/Ziraat Katılım, iki ayrı imza
+  sırası, RequestGuid ile provizyon, iade, iptal, provizyon kapama,
+  durum, hareket dökümü.
+- `gateway/interpos` — Denizbank, tamamen form alanlı istekler, biçim
+  algılamalı yanıt çözümleme, HASHPARAMS ile dönüş imzası, iade, iptal,
+  provizyon kapama, durum.
+- `gateway/kuveytpos` — Kuveyt Türk BOA/TDV2.0, iki aşamalı imza, hazır
+  HTML dönen 3D adımı, URL kodlanmış dönüş belgesinin çözülmesi, JSON
+  zarflı sorgu/iade/iptal.
+- `gateway/vakifkatilim` — Vakıf Katılım BOA, adreste taşınan işlem
+  tipi, iade, iptal, provizyon kapama, durum, hareket dökümü.
+
+### ISO-8859-1 ve Türkçe harfler
+
+BOA tabanlı iki sürücü (Kuveyt Türk, Vakıf Katılım) gövdeyi ISO-8859-1
+ile kodluyor ve bu kodlama Türkçe ı, İ, ş, Ş, ğ, Ğ harflerini taşımıyor;
+kart sahibi adı ve adres alanlarında soru işaretine dönüşüyorlar.
+
+Kodlama PHP ve Node sürümlerinden birebir taşındı. Türkçe bir banka için
+bu seçim şüpheli duruyor — doğrusunun ISO-8859-9 olup olmadığı gerçek
+terminale karşı ölçülmedi. Mevcut davranış testle sabitlendi ki kodlama
+değiştirildiğinde fark görünür olsun.
 
 ### Garanti bayi kodu: serbest yol yerine adlandırılmış yerleşim
 

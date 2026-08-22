@@ -29,6 +29,10 @@ hata sözleşmesine oturtmak.
 | Garanti BBVA | `gateway/garanti` | Durum, iptal, ön provizyon, BIN, hareket dökümü, tekrarlayan ödeme |
 | Yapı Kredi PosNet | `gateway/posnet` | Durum, iptal, ön provizyon |
 | PayFlex | `gateway/payflex` | Durum, iptal, ön provizyon, tekrarlayan ödeme |
+| PayFor | `gateway/payfor` | Durum, iptal, ön provizyon, hareket dökümü |
+| InterPos | `gateway/interpos` | Durum, iptal, ön provizyon |
+| Kuveyt Türk | `gateway/kuveytpos` | Durum, iptal |
+| Vakıf Katılım | `gateway/vakifkatilim` | Durum, iptal, ön provizyon, hareket dökümü |
 
 `gateway/asseco` tek başına dokuz bankayı kapsıyor: Akbank, İş Bankası,
 Ziraat, Halkbank, QNB Finansbank, TEB, Şekerbank, Anadolubank ve ING
@@ -37,8 +41,11 @@ aynı NestPay protokolünü kullanıyor. Banka adı yapılandırmada veriliyor.
 `gateway/payflex` VakıfBank, Ziraat Bankası ve İş Bankası'nın PayFlex
 kurulumlarını kapsıyor; banka adı yapılandırmada veriliyor.
 
-Kalan banka sürücüleri: PayFor, InterPos, KuveytPos, Vakıf Katılım,
-Albaraka PosNet V1.
+`gateway/payfor` QNB Finansbank, Enpara ve Ziraat Katılım
+kurulumlarını kapsıyor; banka adı yapılandırmada veriliyor.
+`gateway/interpos` Denizbank'ın Intertech altyapısıdır.
+
+Kalan: Albaraka PosNet V1 (PosNet'in JSON tabanlı sürümü).
 
 **Testler taklit sunucuya karşı çalışıyor, gerçek sağlayıcıya karşı
 değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
@@ -451,6 +458,87 @@ Durum sorgusunda tek bir durum alanı yok: durum `IsCanceled`,
 `IsRefunded`, `IsCaptured` bayraklarının birleşiminden türetiliyor.
 Kısmî iade edilmiş bir işlem hâlâ tahsil edilmiş sayılıyor; yalnızca
 tamamı iade edildiğinde iade oluyor.
+
+### PayFor
+
+```go
+gateway, err := payfor.New(payfor.Config{
+	Bank:          "qnbfinansbank",
+	MerchantID:    os.Getenv("QNB_MERCHANT_ID"),
+	Username:      os.Getenv("QNB_USERNAME"),
+	Password:      os.Getenv("QNB_PASSWORD"),
+	SecretKey:     os.Getenv("QNB_SECRET_KEY"),
+	PaymentAPIURL: "https://vpostest.qnbfinansbank.com/Gateway/XMLGate.aspx",
+	Gateway3DURL:  "https://vpostest.qnbfinansbank.com/Gateway/3DHost.aspx",
+})
+```
+
+İki imza var ve **alan sıraları farklı**: 3D form imzası `MbrId`'yle
+başlıyor, dönüş imzası `MerchantId + gizli anahtar` ile. İkisini
+karıştırmak yalnızca dönüş doğrulamasını bozar — ödeme başlatma sorunsuz
+çalışmaya devam eder, yani hata geç fark edilir.
+
+Provizyon, 3D dönüşünde gelen `RequestGuid` ile tamamlanıyor; kart ve
+tutar yeniden gönderilmiyor.
+
+### InterPos
+
+```go
+gateway, err := interpos.New(interpos.Config{
+	ShopCode:      os.Getenv("DENIZBANK_SHOP_CODE"),
+	Username:      os.Getenv("DENIZBANK_USERNAME"),
+	Password:      os.Getenv("DENIZBANK_PASSWORD"),
+	SecretKey:     os.Getenv("DENIZBANK_SECRET_KEY"),
+	PaymentAPIURL: "https://test.inter-vpos.com.tr/mpi/Default.aspx",
+	Gateway3DURL:  "https://test.inter-vpos.com.tr/mpi/Default.aspx",
+})
+```
+
+Paketteki tek sürücü ki **XML hiç kullanmıyor** — hem 3D formu hem
+sunucu istekleri düz form alanlarından oluşuyor. Yanıt biçimi de sabit
+değil: aynı uç duruma göre XML ya da JSON döndürebiliyor, sürücü biçimi
+gövdenin ilk karakterinden anlıyor.
+
+Dönüş imzası, bankanın `HASHPARAMS` alanında bildirdiği alanlardan
+hesaplanıyor.
+
+### Kuveyt Türk ve Vakıf Katılım (BOA)
+
+```go
+gateway, err := kuveytpos.New(kuveytpos.Config{
+	MerchantID:    os.Getenv("KUVEYTTURK_MERCHANT_ID"),
+	CustomerID:    os.Getenv("KUVEYTTURK_CUSTOMER_ID"),
+	Username:      os.Getenv("KUVEYTTURK_USERNAME"),
+	Password:      os.Getenv("KUVEYTTURK_PASSWORD"),
+	PaymentAPIURL: "https://boatest.kuveytturk.com.tr/boa.virtualpos.services/Home",
+	QueryAPIURL:   "https://boatest.kuveytturk.com.tr/BOA.Integration.WCFService/BOA.Integration.VirtualPos/VirtualPosService.svc/Basic",
+})
+```
+
+İkisi de aynı iki aşamalı imzayı kullanıyor — **şifre önce tek başına
+özetlenir, sonucu ikinci özete girer.** Bu adım atlandığında her istek
+imza hatası verir.
+
+3D adımında ikisi de form alanları değil **hazır bir HTML sayfası**
+döndürüyor; yanıtın `HTMLContent` alanı doğrudan tarayıcıya yazılabilir.
+
+Kuveyt Türk'ün dönüşü ayrıca sarmalı: `AuthenticationResponse` alanı URL
+kodlanmış bir XML belgesidir (form gövdesi zaten kodluyken içeriği bir
+kez daha kodlanmış), çözülüp provizyon isteği yapılır.
+
+İki uyarı:
+
+**Kodlama.** Gövde ISO-8859-1 ile kodlanıyor ve bu kodlama Türkçe
+`ı`, `İ`, `ş`, `Ş`, `ğ`, `Ğ` harflerini taşımıyor — kart sahibi adı ve
+adres alanlarında soru işaretine dönüşüyorlar. Kodlama PHP ve Node
+sürümlerinden birebir taşındı; Türkçe bir banka için şüpheli duruyor ve
+gerçek terminale karşı ölçülmedi.
+
+**Kuveyt Türk sorgu servisi.** Durum sorgusu, iade ve iptal ayrı bir BOA
+servisine gidiyor. O servis bir WCF `basicHttpBinding` uç noktası olarak
+ölçüldü ve JSON gövdeyi `415 Unsupported Media Type` ile reddettiği
+doğrulandı; doğru SOAP zarfı bankanın entegrasyon dokümanından alınmalı.
+Ödeme ve provizyon akışı bundan etkilenmiyor.
 
 ### Sahte geçit
 

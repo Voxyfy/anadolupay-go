@@ -152,3 +152,86 @@ func TestKodlamaAdlari(t *testing.T) {
 		t.Error("desteklenmeyen kodlama tanınıyor")
 	}
 }
+
+// ISO-8859-1'de bayt değeri Unicode kod noktasına eşittir.
+func TestLatin1GidisDonus(t *testing.T) {
+	for _, text := range []string{
+		"Ataturk Bulvari",
+		"Ozturk",
+		"ODM-4KX9AB2Q7T",
+		"199.90",
+		"",
+		"café",
+		"Müller",
+	} {
+		if got := Decode(Encode(text, Latin1), Latin1); got != text {
+			t.Errorf("gidiş-dönüş bozuldu: %q => %q", text, got)
+		}
+	}
+}
+
+func TestLatin1BaytDegerleri(t *testing.T) {
+	tests := map[string]byte{
+		"A": 0x41,
+		"Ö": 0xD6,
+		"ü": 0xFC,
+		"ç": 0xE7,
+		"é": 0xE9,
+		"£": 0xA3,
+		// Latin-1'de bu konumlar Türkçe harflere bırakılmadı.
+		"Ð": 0xD0,
+		"Þ": 0xDE,
+		"ý": 0xFD,
+	}
+
+	for text, want := range tests {
+		encoded := Encode(text, Latin1)
+
+		if len(encoded) != 1 || encoded[0] != want {
+			t.Errorf("%q => % x, beklenen 0x%02X", text, encoded, want)
+		}
+	}
+}
+
+// ISO-8859-1 Türkçe ı, İ, ş, Ş, ğ, Ğ harflerini taşımaz. BOA tabanlı
+// bankalar gövdeyi bu kodlamada istiyor; o karakterler ikame edilir.
+func TestLatin1TurkceHarfleriTasiyamaz(t *testing.T) {
+	for _, text := range []string{"ı", "İ", "ş", "Ş", "ğ", "Ğ"} {
+		encoded := Encode(text, Latin1)
+
+		if string(encoded) != "?" {
+			t.Errorf("%q => %q, ikame edilmeliydi", text, encoded)
+		}
+	}
+
+	// Aynı metinde taşınabilir harfler korunmalı. "Işık"ın ilk harfi
+	// düz ASCII I; Latin-1'de temsil edilebiliyor.
+	if got := string(Encode("Işık", Latin1)); got != "I??k" {
+		t.Errorf("Işık => %q, beklenen I??k", got)
+	}
+}
+
+func TestLatin1AralikDisi(t *testing.T) {
+	for _, text := range []string{"日本語", "😀", "€"} {
+		if !strings.Contains(string(Encode(text, Latin1)), "?") {
+			t.Errorf("%q aralık dışı karakter ikame edilmedi", text)
+		}
+	}
+}
+
+// Latin-1 ve Latin-5 aynı baytı farklı harfe çözer; ikisinin
+// karıştırılması sessiz veri bozulmasıdır.
+func TestLatin1VeLatin5Ayrisir(t *testing.T) {
+	// 0xDE Latin-5'te Ş, Latin-1'de Þ.
+	if Decode([]byte{0xDE}, Latin5) == Decode([]byte{0xDE}, Latin1) {
+		t.Error("iki kodlama aynı baytı aynı harfe çözüyor")
+	}
+
+	if got := Decode([]byte{0xDE}, Latin1); got != "Þ" {
+		t.Errorf("Latin-1 0xDE = %q, beklenen Þ", got)
+	}
+
+	if got := Decode([]byte{0xDE}, Latin5); got != "Ş" {
+		t.Errorf("Latin-5 0xDE = %q, beklenen Ş", got)
+	}
+}

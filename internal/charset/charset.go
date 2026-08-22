@@ -30,6 +30,14 @@ const (
 	// Latin5, Türkçe Latin-5 kodlamasıdır. NestPay ailesi ve bazı
 	// bankalar gövdeyi bu kodlamada bekler.
 	Latin5 = "ISO-8859-9"
+
+	// Latin1, Batı Avrupa kodlamasıdır. BOA tabanlı bankalar (Kuveyt
+	// Türk, Vakıf Katılım) gövdeyi bu kodlamada bekler.
+	//
+	// Türkçe harfleri taşımaz: Latin-1'de Ğ, İ, Ş yoktur. Bankanın
+	// beklediği kodlama bu olduğu için değiştirilmiyor; o karakterler
+	// ikame edilir.
+	Latin1 = "ISO-8859-1"
 )
 
 // latin5ToRune, ISO-8859-9'un ISO-8859-1'den ayrıldığı altı konumu
@@ -70,7 +78,7 @@ const substitute = '?'
 // Supports, kodlamanın tanınıp tanınmadığını bildirir.
 func Supports(encoding string) bool {
 	switch normalize(encoding) {
-	case UTF8, Latin5:
+	case UTF8, Latin5, Latin1:
 		return true
 	default:
 		return false
@@ -80,7 +88,14 @@ func Supports(encoding string) bool {
 // Encode, metni verilen kodlamada baytlara çevirir. Tanınmayan kodlama
 // adlarında metin UTF-8 kabul edilir.
 func Encode(text, encoding string) []byte {
-	if normalize(encoding) != Latin5 {
+	switch normalize(encoding) {
+	case Latin1:
+		return encodeLatin1(text)
+
+	case Latin5:
+		// Aşağıda ele alınıyor.
+
+	default:
 		return []byte(text)
 	}
 
@@ -118,7 +133,14 @@ func Encode(text, encoding string) []byte {
 // dönüşür; bankanın yanıtını çözümlenemedi diye tamamen atmak yerine
 // okunabilir kısmını korumak doğrudur.
 func Decode(data []byte, encoding string) string {
-	if normalize(encoding) != Latin5 {
+	switch normalize(encoding) {
+	case Latin1:
+		return decodeLatin1(data)
+
+	case Latin5:
+		// Aşağıda ele alınıyor.
+
+	default:
 		if utf8.Valid(data) {
 			return string(data)
 		}
@@ -142,12 +164,45 @@ func Decode(data []byte, encoding string) string {
 	return builder.String()
 }
 
+// encodeLatin1, metni ISO-8859-1 baytlarına çevirir. Bu kodlamada bayt
+// değeri Unicode kod noktasına eşittir; aralık dışındaki karakterler
+// ikame edilir.
+func encodeLatin1(text string) []byte {
+	encoded := make([]byte, 0, len(text))
+
+	for _, character := range text {
+		if character < 0x100 {
+			encoded = append(encoded, byte(character))
+
+			continue
+		}
+
+		encoded = append(encoded, substitute)
+	}
+
+	return encoded
+}
+
+// decodeLatin1, ISO-8859-1 baytlarını metne çevirir.
+func decodeLatin1(data []byte) string {
+	var builder strings.Builder
+	builder.Grow(len(data))
+
+	for _, value := range data {
+		builder.WriteRune(rune(value))
+	}
+
+	return builder.String()
+}
+
 func normalize(encoding string) string {
 	switch strings.ToUpper(strings.TrimSpace(encoding)) {
 	case "", "UTF-8", "UTF8":
 		return UTF8
 	case "ISO-8859-9", "ISO88599", "LATIN5", "LATIN-5", "TR":
 		return Latin5
+	case "ISO-8859-1", "ISO88591", "LATIN1", "LATIN-1":
+		return Latin1
 	default:
 		return strings.ToUpper(strings.TrimSpace(encoding))
 	}

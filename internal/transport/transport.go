@@ -110,6 +110,35 @@ func (c *Client) PostXML(
 	return bankxml.Decode(raw, c.Encoding)
 }
 
+// PostXMLRaw, XML gövdeli bir istek gönderir ve yanıtı çözümlemeden,
+// kodlaması açılmış metin olarak döndürür.
+//
+// BOA tabanlı bankalar (Kuveyt Türk, Vakıf Katılım) 3D adımında form
+// alanları değil, doğrudan tarayıcıya basılacak bir HTML sayfası
+// döndürüyor; o sayfa XML olarak çözümlenemez.
+func (c *Client) PostXMLRaw(
+	ctx context.Context,
+	path string,
+	body []byte,
+	header http.Header,
+) (string, error) {
+	contentType := "application/xml"
+	if encoding := strings.TrimSpace(c.Encoding); encoding != "" {
+		contentType += "; charset=" + strings.ToLower(encoding)
+	}
+
+	status, raw, err := c.Send(ctx, path, body, contentType, header)
+	if err != nil {
+		return "", err
+	}
+
+	if status < 200 || status > 299 {
+		return "", anadolupay.UnexpectedStatus(c.Driver, path, status, c.logBody(raw), nil)
+	}
+
+	return charset.Decode(raw, c.Encoding), nil
+}
+
 // PostXMLField, XML'i tek bir form alanının içinde gönderir.
 //
 // PosNet ve InterPos gibi bankalar gövdeyi böyle bekler. Alan değeri
@@ -191,6 +220,62 @@ func (c *Client) PostForm(
 		"application/x-www-form-urlencoded",
 		nil,
 	)
+}
+
+// PostFormAuto, form kodlu bir istek gönderir ve yanıtı biçimine göre
+// çözer.
+//
+// Bazı bankalar aynı uçtan duruma göre JSON ya da XML döndürüyor;
+// hangisinin geleceğini istek belirlemiyor. Biçimi gövdenin ilk
+// karakterinden anlamak, yanlış çözümleyiciye verip yanıtı tamamen
+// kaybetmekten iyidir.
+func (c *Client) PostFormAuto(
+	ctx context.Context,
+	path string,
+	fields map[string]string,
+) (map[string]any, error) {
+	values := url.Values{}
+	for key, value := range fields {
+		values.Set(key, value)
+	}
+
+	status, raw, err := c.Send(
+		ctx,
+		path,
+		[]byte(values.Encode()),
+		"application/x-www-form-urlencoded",
+		nil,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	scrubbed := c.logBody(raw)
+
+	if status < 200 || status > 299 {
+		return nil, anadolupay.UnexpectedStatus(c.Driver, path, status, scrubbed, nil)
+	}
+
+	trimmed := bytes.TrimLeft(raw, " \t\r\n\ufeff")
+
+	switch {
+	case len(trimmed) == 0:
+		return nil, anadolupay.UnreadableBody(c.Driver, path, scrubbed, nil)
+
+	case trimmed[0] == '{' || trimmed[0] == '[':
+		var decoded map[string]any
+		if err := json.Unmarshal(trimmed, &decoded); err != nil || decoded == nil {
+			return nil, anadolupay.UnreadableBody(c.Driver, path, scrubbed, nil)
+		}
+
+		return decoded, nil
+
+	case trimmed[0] == '<':
+		return bankxml.Decode(raw, c.Encoding)
+
+	default:
+		return nil, anadolupay.UnreadableBody(c.Driver, path, scrubbed, nil)
+	}
 }
 
 func (c *Client) post(
