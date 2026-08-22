@@ -12,9 +12,9 @@ yüzeyini sıfırda tutmak bilinçli bir karardır.
 
 ## Durum
 
-Sürücüler aşama aşama ekleniyor. Protokol bilgisi PHP ve Node
+Node sürümündeki tüm sürücüler taşındı. Protokol bilgisi PHP ve Node
 sürümlerinde çözülmüş durumda; buradaki iş onu Go'nun tip sistemine ve
-hata sözleşmesine oturtmak.
+hata sözleşmesine oturtmaktı.
 
 | Sürücü | Paket | Yetenekler |
 | --- | --- | --- |
@@ -33,6 +33,10 @@ hata sözleşmesine oturtmak.
 | InterPos | `gateway/interpos` | Durum, iptal, ön provizyon |
 | Kuveyt Türk | `gateway/kuveytpos` | Durum, iptal |
 | Vakıf Katılım | `gateway/vakifkatilim` | Durum, iptal, ön provizyon, hareket dökümü |
+| Akbank POS | `gateway/akbankpos` | İptal, ön provizyon, hareket dökümü, tekrarlayan ödeme |
+| Albaraka PosNet V1 | `gateway/posnetv1` | Durum, iptal, ön provizyon |
+| Paratika | `gateway/paratika` | Durum, iptal, ön provizyon, BIN, taksit, hareket dökümü |
+| Craftgate | `gateway/craftgate` | Durum, ön provizyon, BIN, taksit, hareket dökümü, webhook imzası |
 
 `gateway/asseco` tek başına dokuz bankayı kapsıyor: Akbank, İş Bankası,
 Ziraat, Halkbank, QNB Finansbank, TEB, Şekerbank, Anadolubank ve ING
@@ -45,7 +49,13 @@ kurulumlarını kapsıyor; banka adı yapılandırmada veriliyor.
 kurulumlarını kapsıyor; banka adı yapılandırmada veriliyor.
 `gateway/interpos` Denizbank'ın Intertech altyapısıdır.
 
-Kalan: Albaraka PosNet V1 (PosNet'in JSON tabanlı sürümü).
+`gateway/akbankpos` Akbank'ın NestPay'in yerini alan JSON API'sidir;
+Akbank'ın eski kurulumu `gateway/asseco` içinde yaşamaya devam ediyor.
+
+`gateway/paratika` (Payten) ve `gateway/craftgate` banka değil, birden
+çok sanal POS'u tek API arkasında toplayan platformlardır.
+
+Node sürümündeki tüm sürücüler taşındı; eksik sürücü yok.
 
 **Testler taklit sunucuya karşı çalışıyor, gerçek sağlayıcıya karşı
 değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
@@ -539,6 +549,133 @@ servisine gidiyor. O servis bir WCF `basicHttpBinding` uç noktası olarak
 ölçüldü ve JSON gövdeyi `415 Unsupported Media Type` ile reddettiği
 doğrulandı; doğru SOAP zarfı bankanın entegrasyon dokümanından alınmalı.
 Ödeme ve provizyon akışı bundan etkilenmiyor.
+
+### Akbank POS
+
+```go
+gateway, err := akbankpos.New(akbankpos.Config{
+	MerchantSafeID: os.Getenv("AKBANK_MERCHANT_SAFE_ID"),
+	TerminalSafeID: os.Getenv("AKBANK_TERMINAL_SAFE_ID"),
+	SecretKey:      os.Getenv("AKBANK_SECRET_KEY"),
+	PaymentAPIURL:  "https://apipre.akbank.com/api/v1/payment/virtualpos",
+	Gateway3DURL:   "https://virtualpospaymentgatewaypre.akbank.com/payhosting",
+})
+```
+
+Akbank'ın NestPay'in yerini alan JSON API'si. Akbank'ın eski kurulumu
+`gateway/asseco` içinde yaşamaya devam ediyor; ikisi aynı bankanın iki
+farklı altyapısıdır.
+
+İki ayrı imza var. API istekleri gövdenin **tamamı** üzerinden
+hesaplanan `auth-hash` başlığıyla imzalanıyor; 3D formu ise 22 alanı
+sabit bir sırada ayraçsız birleştiren ayrı bir imza kullanıyor.
+Kullanılmayan alanlar boş dizgi olarak imzaya girer, atlanmaz.
+
+**Tekil durum sorgusu yok.** Akbank yalnızca hareket dökümü sunuyor, bu
+yüzden sürücü `StatusQuerier` uygulamıyor ve siparişin son durumu
+`OrderHistory` ile okunuyor. Aynı sebeple tutarsız iade de dökümden
+hesaplanan kalan tutarla yapılıyor.
+
+İade ve iptal banka referansıyla değil **sipariş numarasıyla** eşleniyor;
+yanlış değer `VPS-1007 Orjinal İşlem bulunamadı` veriyor. Referans
+`metadata["order_id"]` ile bildirilebilir.
+
+### Albaraka PosNet V1
+
+```go
+gateway, err := posnetv1.New(posnetv1.Config{
+	MerchantID:    os.Getenv("ALBARAKA_MERCHANT_ID"),
+	TerminalID:    os.Getenv("ALBARAKA_TERMINAL_ID"),
+	PosNetID:      os.Getenv("ALBARAKA_POSNET_ID"),
+	SecretKey:     os.Getenv("ALBARAKA_SECRET_KEY"),
+	PaymentAPIURL: "https://boatest.albarakaturk.com.tr/CalculatorEndPoints/Payment/api/v1",
+	Gateway3DURL:  "https://boatest.albarakaturk.com.tr/CalculatorEndPoints/Payment/3DSecure",
+})
+```
+
+PosNet'in JSON tabanlı sürümü. Yapı Kredi'nin XML tabanlı PosNet'inden
+(`gateway/posnet`) farklı olarak paket (data1/data2/sign) mekanizması
+yok.
+
+MAC'e giren alan adları isteğin `MACParams` alanında bildiriliyor ve bu
+adların bir kısmı iç bloklarda duruyor (`Cvc2`, `CavvData`); sürücü adı
+nerede geçiyorsa oradan okuyor.
+
+**Sipariş numarası sabit uzunlukta.** Ödemede 20, iade/iptal/durum
+sorgusunda 24 karakter; kısa numaralar soldan sıfırla dolduruluyor. 3D
+Secure ile alınan siparişler sorgulanırken numara `TDS_` önekiyle
+gidiyor — önek olmadan banka siparişi tanımıyor. Ödeme modeli
+`metadata["payment_model"]` (iade/iptal) ya da `options["payment_model"]`
+(durum) ile bildirilir; verilmezse 3D Secure varsayılır.
+
+### Paratika
+
+```go
+gateway, err := paratika.New(paratika.Config{
+	MerchantID:       os.Getenv("PARATIKA_MERCHANT_ID"),
+	Username:         os.Getenv("PARATIKA_USERNAME"),
+	Password:         os.Getenv("PARATIKA_PASSWORD"),
+	SecretKey:        os.Getenv("PARATIKA_SECRET_KEY"),
+	PaymentAPIURL:    "https://vpos.paratika.com.tr/paratika/api/v2",
+	Gateway3DURL:     "https://vpos.paratika.com.tr/paratika/api/v2/post/sale3d",
+	Gateway3DAuthURL: "https://vpos.paratika.com.tr/paratika/api/v2/post/auth3d",
+	Gateway3DHostURL: "https://vpos.paratika.com.tr/paratika/api/v2/post/threedhost",
+})
+```
+
+Paratika (Payten) **istek imzası kullanmıyor**; kimlik her isteğe eklenen
+üç alanla (`MERCHANT`, `MERCHANTUSER`, `MERCHANTPASSWORD`) doğrulanıyor.
+İmza yalnızca 3D dönüşünde var.
+
+Akış her modelde bir **oturum anahtarıyla** başlıyor. 3D Pay tek adımda
+satışı da tamamlıyor; klasik 3D yalnızca kimlik doğruluyor ve satış
+dönüşte aynı oturum üzerinden yapılıyor. Bu yüzden iki ayrı yönlendirme
+adresi gerekiyor.
+
+**Dönüş imzasında bir tuzak var.** İki imza alanı geliyor: `SD_SHA512`
+dokümanda "Deprecated / Legacy - Do not use!" olarak işaretli ama örnek
+yanıtlarda önce göründüğü için yaygın biçimde yanlışlıkla kullanılıyor.
+Bu sürücü güncel olanı, `sdSha512`'yi doğruluyor.
+
+Durum sorgusu siparişe ait **tüm** işlemleri (satış, iade, iptal)
+birlikte yorumluyor: iade edilmiş bir satışın kendi kaydı hâlâ `AP`
+görünüyor, tek kayda bakmak yanıltıcı.
+
+### Craftgate
+
+```go
+gateway, err := craftgate.New(craftgate.Config{
+	APIKey:          os.Getenv("CRAFTGATE_API_KEY"),
+	SecretKey:       os.Getenv("CRAFTGATE_SECRET_KEY"),
+	CallbackKey:     os.Getenv("CRAFTGATE_CALLBACK_KEY"),
+	MerchantHookKey: os.Getenv("CRAFTGATE_HOOK_KEY"),
+	BaseURL:         "https://sandbox-api.craftgate.io",
+})
+```
+
+Craftgate bir bankanın sanal POS'u değil, birden çok POS'u tek API
+arkasında toplayan bir orkestrasyon platformu. Akış iki noktada
+ayrılıyor: müşteri bir banka geçidine form POST edilmiyor (`3ds-init`
+hazır bir HTML sayfası döndürüyor, `HTMLContent` alanında gelir) ve
+tutarlar kuruş değil **ondalık sayı** olarak gönderiliyor.
+
+Üç ayrı imza var ve üçünün de anahtarı farklı: API imzası (`x-signature`,
+gövdenin gönderilen baytları üzerinden), 3D dönüş imzası (panelden alınan
+3D Secure Callback Key, `###` ayracıyla) ve webhook imzası (Merchant Hook
+Key; `VerifyWebhookSignature` ile doğrulanır).
+
+**3ds-complete yalnızca gerektiğinde çağrılır.** Craftgate bazı
+kurulumlarda provizyonu kendisi kapatıyor; sürücü ikinci isteği yalnızca
+dönüşteki `completeStatus` değeri `WAITING` olduğunda gönderiyor, aksi
+hâlde çift çekim olurdu.
+
+**Kısmi iade işlem bazında.** `/refunds` ödemenin tamamını iade ediyor;
+kısmi iade için `metadata["payment_transaction_id"]` zorunlu. Craftgate
+bir ödemeyi birden çok satıcı işlemine bölebildiği için hangi işlemin
+iade edileceğini paket kendi başına seçemiyor.
+
+Gün içi iptal ayrı bir uç değil — platform mutabakata girmemiş işlemi
+kendisi iptal olarak geçiyor. Bu yüzden sürücü `Canceller` uygulamıyor.
 
 ### Sahte geçit
 

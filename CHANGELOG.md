@@ -71,6 +71,21 @@ kurmak ve onu ağ çağrısı yapmayan bir sürücüyle uçtan uca kanıtlamak.
   zarflı sorgu/iade/iptal.
 - `gateway/vakifkatilim` — Vakıf Katılım BOA, adreste taşınan işlem
   tipi, iade, iptal, provizyon kapama, durum, hareket dökümü.
+- `gateway/akbankpos` — Akbank'ın NestPay'in yerini alan JSON API'si,
+  gövdenin tamamı üzerinden auth-hash başlığı, 22 alanlı sabit sıralı 3D
+  form imzası, artı ile ayrılmış dönüş imzası, iade, iptal, provizyon
+  kapama, hareket dökümü, tekrarlayan ödeme.
+- `gateway/posnetv1` — Albaraka PosNet V1 (JSON), MACParams ile bildirilen
+  alanlardan iç içe gövdede MAC üretimi, sabit uzunluklu sipariş
+  numarası ve TDS_ öneki, iade, iptal, provizyon kapama, durum.
+- `gateway/paratika` — Payten, oturum anahtarıyla başlayan dört ayrı
+  model, iki kez URL kodlanan sepet satırları, sdSha512 dönüş imzası,
+  iade, iptal, provizyon kapama, tüm işlemleri birlikte yorumlayan durum
+  sorgusu, BIN, taksit, hareket dökümü.
+- `gateway/craftgate` — hazır 3D sayfası döndüren orkestrasyon
+  platformu, üç ayrı imza şeması (API, 3D dönüş, webhook), ondalık
+  tutarlar, tam ve işlem bazlı kısmi iade, provizyon kapama, durum,
+  BIN, taksit, hareket dökümü.
 
 ### ISO-8859-1 ve Türkçe harfler
 

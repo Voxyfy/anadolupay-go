@@ -314,6 +314,48 @@ func (c *Client) Send(
 	contentType string,
 	header http.Header,
 ) (int, []byte, error) {
+	return c.sendMethod(ctx, http.MethodPost, path, body, contentType, header)
+}
+
+// GetJSON, GET isteği gönderir ve yanıtı kayıt olarak çözer.
+//
+// Ödeme uçlarının neredeyse tamamı POST'tur; raporlama, BIN ve taksit
+// sorgusu gibi okuma uçlarında GET kullanan sağlayıcılar için gerekiyor
+// (Craftgate). Sorgu dizgisi path içinde taşınır: bazı sağlayıcılar
+// imzayı yolun sorgu dizgisiyle birlikte hâli üzerinden hesaplıyor ve
+// dizgiyi burada yeniden kurmak imzayı sessizce bozar.
+func (c *Client) GetJSON(
+	ctx context.Context,
+	path string,
+	header http.Header,
+) (map[string]any, error) {
+	status, raw, err := c.sendMethod(ctx, http.MethodGet, path, nil, "", header)
+	if err != nil {
+		return nil, err
+	}
+
+	scrubbed := c.logBody(raw)
+
+	if status < 200 || status > 299 {
+		return nil, anadolupay.UnexpectedStatus(c.Driver, path, status, scrubbed, nil)
+	}
+
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil || decoded == nil {
+		return nil, anadolupay.UnreadableBody(c.Driver, path, scrubbed, nil)
+	}
+
+	return decoded, nil
+}
+
+func (c *Client) sendMethod(
+	ctx context.Context,
+	method string,
+	path string,
+	body []byte,
+	contentType string,
+	header http.Header,
+) (int, []byte, error) {
 	c.debug("AnadoluPay isteği",
 		slog.String("driver", c.Driver),
 		slog.String("path", path),
@@ -328,11 +370,19 @@ func (c *Client) Send(
 	requestCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	// Gövdesi olmayan isteklerde okuyucu verilmez: boş bir okuyucu
+	// Content-Length: 0 başlığı ekler ve bazı sağlayıcılar GET
+	// isteğinde bunu reddediyor.
+	var payload io.Reader
+	if len(body) > 0 {
+		payload = bytes.NewReader(body)
+	}
+
 	request, err := http.NewRequestWithContext(
 		requestCtx,
-		http.MethodPost,
+		method,
 		strings.TrimRight(c.BaseURL, "/")+path,
-		bytes.NewReader(body),
+		payload,
 	)
 	if err != nil {
 		return 0, nil, anadolupay.PaymentFailedError(
@@ -347,7 +397,9 @@ func (c *Client) Send(
 		}
 	}
 
-	request.Header.Set("Content-Type", contentType)
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
+	}
 
 	if request.Header.Get("Accept") == "" {
 		request.Header.Set("Accept", "application/json")
