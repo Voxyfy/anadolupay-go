@@ -53,6 +53,13 @@ kurmak ve onu ağ çağrısı yapmayan bir sürücüyle uçtan uca kanıtlamak.
 - `gateway/garanti` — üç ayrı imza şeması, kuruş cinsinden tutarlar,
   3D Secure ve 3D Pay modelleri, iade, iptal, provizyon kapama, durum,
   BIN, hareket dökümü, tekrarlayan ödeme, bayi (SubMerchantID) desteği.
+- `gateway/posnet` — Yapı Kredi, üç istekli 3D akışı (paket alma,
+  çözümleme, provizyon), xmldata form alanı içinde ISO-8859-9 XML,
+  iade, iptal, provizyon kapama, durum.
+- `gateway/payflex` — VakıfBank/Ziraat/İş Bankası kurulumları, MPI kayıt
+  sorgusu ve ACS yönlendirmesi, gömülü ACS formu çıkarma, prmstr form
+  alanı içinde XML, iade, iptal, provizyon kapama, ayrı uçtan durum
+  sorgusu, tekrarlayan ödeme.
 
 ### Garanti bayi kodu: serbest yol yerine adlandırılmış yerleşim
 

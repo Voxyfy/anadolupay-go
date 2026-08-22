@@ -27,13 +27,18 @@ hata sözleşmesine oturtmak.
 | Paycell | `gateway/paycell` | Durum, iptal, ön provizyon |
 | NestPay ailesi | `gateway/asseco` | Durum, iptal, ön provizyon, hareket dökümü, tekrarlayan ödeme |
 | Garanti BBVA | `gateway/garanti` | Durum, iptal, ön provizyon, BIN, hareket dökümü, tekrarlayan ödeme |
+| Yapı Kredi PosNet | `gateway/posnet` | Durum, iptal, ön provizyon |
+| PayFlex | `gateway/payflex` | Durum, iptal, ön provizyon, tekrarlayan ödeme |
 
 `gateway/asseco` tek başına dokuz bankayı kapsıyor: Akbank, İş Bankası,
 Ziraat, Halkbank, QNB Finansbank, TEB, Şekerbank, Anadolubank ve ING
 aynı NestPay protokolünü kullanıyor. Banka adı yapılandırmada veriliyor.
 
-Kalan banka sürücüleri: PosNet (Yapı Kredi), PayFlex, PayFor, InterPos,
-KuveytPos, Vakıf Katılım.
+`gateway/payflex` VakıfBank, Ziraat Bankası ve İş Bankası'nın PayFlex
+kurulumlarını kapsıyor; banka adı yapılandırmada veriliyor.
+
+Kalan banka sürücüleri: PayFor, InterPos, KuveytPos, Vakıf Katılım,
+Albaraka PosNet V1.
 
 **Testler taklit sunucuya karşı çalışıyor, gerçek sağlayıcıya karşı
 değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
@@ -370,6 +375,82 @@ değilse işlem reddedilir.
 
 Bayi kodu imza hesaplandıktan sonra ekleniyor ve bu güvenli — istek
 imzası sabit beş alan üzerinden hesaplanıyor, bayi kodu o listede yok.
+
+### Yapı Kredi PosNet
+
+```go
+gateway, err := posnet.New(posnet.Config{
+	MerchantID:    os.Getenv("YAPIKREDI_MERCHANT_ID"),
+	TerminalID:    os.Getenv("YAPIKREDI_TERMINAL_ID"),
+	SecretKey:     os.Getenv("YAPIKREDI_SECRET_KEY"),
+	PosNetID:      os.Getenv("YAPIKREDI_POSNET_ID"),
+	PaymentAPIURL: "https://setmpos.ykb.com/PosnetWebService/XML",
+	Gateway3DURL:  "https://setmpos.ykb.com/3DSWebService/YKBPaymentService",
+})
+```
+
+PosNet'in 3D akışı paketteki en uzun olanı — **üç sunucu isteği**
+içeriyor: önce bankadan `data1`/`data2`/`sign` paketleri alınır, müşteri
+onlarla doğrulama yapar, dönüşte paketler bankaya geri gönderilip
+çözülür ve ardından ayrı bir provizyon isteği atılır. Yani
+`CreatePayment` ağa çıkar ve ardından yine bir form döner.
+
+İki ayrıntı kolay atlanıyor:
+
+**Para birimi kısaltmayla gider** (`TL`, `US`, `EU`). Sayısal ISO kodu
+(`949`) gönderildiğinde banka `E190 CurrencyCode hatalı` döndürüyor — bu
+yüzden paketin paylaşılan para birimi tablosu burada kullanılmıyor.
+
+**Dönüşte `mac` alanı gelmiyor.** Doküman bu değerin üye işyeri
+tarafından hesaplanmasını istiyor; boş gönderildiğinde banka `E216 Mac
+Doğrulama hatalı` döndürüyor. Sürücü değeri sipariş bağlamından
+hesaplıyor, o yüzden `Verify` çağrılırken bağlam verilmeli:
+
+```go
+gateway.Verify(ctx, anadolupay.VerifyPaymentData{
+	Payload: callbackBody,
+	Order:   map[string]any{"id": "...", "amount": "175", "currency": "TRY"},
+})
+```
+
+Sipariş numarası sabit uzunluğa sıfırla doldurulur (ödemede 20, iade ve
+sorguda 24 hane; 3D siparişler `TDSC` ön eki taşır). Uzun numara sessizce
+kesilmez, hata verir — kesilen bir numara başka bir siparişle çakışabilir
+ve iade yanlış ödemeye gider.
+
+### PayFlex
+
+```go
+gateway, err := payflex.New(payflex.Config{
+	Bank:          "vakifbank",
+	MerchantID:    os.Getenv("VAKIFBANK_MERCHANT_ID"),
+	Password:      os.Getenv("VAKIFBANK_PASSWORD"),
+	TerminalNo:    os.Getenv("VAKIFBANK_TERMINAL_NO"),
+	PaymentAPIURL: "https://onlineodemetest.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx",
+	EnrollmentURL: "https://3dsecuretest.vakifbank.com.tr:4443/MPIAPI/MPI_Enrollment.aspx",
+	QueryAPIURL:   "https://onlineodemetest.vakifbank.com.tr:4443/UIService/Search.aspx",
+})
+```
+
+PayFlex akışı iki noktada ayrılıyor. Birincisi: **3D formu PayFlex'e
+değil, kartı çıkaran bankanın ACS adresine POST edilir.** Kart bilgisi
+önce MPI'ya gönderilir, banka kartın 3D programına dâhil olup olmadığını
+ve ACS adresini döner.
+
+İkincisi: **provizyon isteğinde kart zorunlu değil** — banka işlemi
+`MpiTransactionId` üzerinden buluyor. Kart yine de gönderilebilir ama
+bazı kurulumlar bunu `1127` ile reddediyor, o yüzden yalnızca verildiyse
+iletiliyor.
+
+Bir taşıma ayrıntısı: MPI kayıt isteği **düz form alanları** bekliyor,
+diğer uçlar gibi `prmstr` içinde XML değil. XML gönderildiğinde banka
+alanları hiç okumuyor ve yanıltıcı bir `2030 Invalid expire date`
+döndürüyor.
+
+Durum sorgusunda tek bir durum alanı yok: durum `IsCanceled`,
+`IsRefunded`, `IsCaptured` bayraklarının birleşiminden türetiliyor.
+Kısmî iade edilmiş bir işlem hâlâ tahsil edilmiş sayılıyor; yalnızca
+tamamı iade edildiğinde iade oluyor.
 
 ### Sahte geçit
 

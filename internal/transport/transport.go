@@ -136,6 +136,39 @@ func (c *Client) PostXMLField(
 	return bankxml.Decode(raw, c.Encoding)
 }
 
+// PostFormXML, form kodlu bir istek gönderir ama yanıtı XML olarak
+// çözer.
+//
+// PayFlex gibi bazı bankalar isteği form alanları içinde alıp yanıtı XML
+// döndürüyor; istek ve yanıt biçimlerinin aynı olması gerekmiyor.
+func (c *Client) PostFormXML(
+	ctx context.Context,
+	path string,
+	fields map[string]string,
+) (map[string]any, error) {
+	values := url.Values{}
+	for key, value := range fields {
+		values.Set(key, value)
+	}
+
+	status, raw, err := c.Send(
+		ctx,
+		path,
+		[]byte(values.Encode()),
+		"application/x-www-form-urlencoded",
+		nil,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if status < 200 || status > 299 {
+		return nil, anadolupay.UnexpectedStatus(c.Driver, path, status, c.logBody(raw), nil)
+	}
+
+	return bankxml.Decode(raw, c.Encoding)
+}
+
 // PostForm, form kodlu bir istek gönderir ve yanıtı kayıt olarak çözer.
 //
 // Alanlar url.Values ile kodlandığı için ada göre sıralı gider. Sıranın
