@@ -26,13 +26,14 @@ hata sözleşmesine oturtmak.
 | Tami | `gateway/tami` | Durum, iptal, ön provizyon |
 | Paycell | `gateway/paycell` | Durum, iptal, ön provizyon |
 | NestPay ailesi | `gateway/asseco` | Durum, iptal, ön provizyon, hareket dökümü, tekrarlayan ödeme |
+| Garanti BBVA | `gateway/garanti` | Durum, iptal, ön provizyon, BIN, hareket dökümü, tekrarlayan ödeme |
 
 `gateway/asseco` tek başına dokuz bankayı kapsıyor: Akbank, İş Bankası,
 Ziraat, Halkbank, QNB Finansbank, TEB, Şekerbank, Anadolubank ve ING
 aynı NestPay protokolünü kullanıyor. Banka adı yapılandırmada veriliyor.
 
-Kalan banka sürücüleri: Garanti, PosNet (Yapı Kredi), PayFlex, PayFor,
-InterPos, KuveytPos, Vakıf Katılım.
+Kalan banka sürücüleri: PosNet (Yapı Kredi), PayFlex, PayFor, InterPos,
+KuveytPos, Vakıf Katılım.
 
 **Testler taklit sunucuya karşı çalışıyor, gerçek sağlayıcıya karşı
 değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
@@ -305,6 +306,70 @@ alanında bildirir ve bu alan kurulumdan kuruluma iki farklı biçimde
 gelir. Birleşik biçimde (`ORD_ID:… TRANS_STAT:…`) tutarlar **kuruş**
 cinsindendir, düz gelen `ORIG_TRANS_AMT` ise ondalıktır. Sürücü ikisini
 biçime bakarak ayırıyor.
+
+### Garanti BBVA
+
+```go
+gateway, err := garanti.New(garanti.Config{
+	MerchantID:    os.Getenv("GARANTI_MERCHANT_ID"),
+	TerminalID:    os.Getenv("GARANTI_TERMINAL_ID"),
+	Username:      os.Getenv("GARANTI_USERNAME"),
+	Password:      os.Getenv("GARANTI_PASSWORD"),
+	SecretKey:     os.Getenv("GARANTI_SECRET_KEY"),
+	PaymentAPIURL: "https://sanalposprovtest.garantibbva.com.tr/VPServlet",
+	Gateway3DURL:  "https://sanalposprovtest.garantibbva.com.tr/servlet/gt3dengine",
+	TestMode:      true,
+})
+```
+
+Tutarlar **kuruş cinsinden tam sayı** gider: 1,99 TL için `199`.
+
+Üç ayrı imza var ve üçü de onaltılık BÜYÜK harfli özet üretiyor.
+Hepsinin ortak bileşeni `securityData`: `sha1(şifre + terminal
+numarasının dokuz haneye sıfır dolgulusu)`.
+
+**Kolay atlanan ayrıntı:** iptal ve iade isteklerinde normal şifre
+yerine iade şifresi kullanılır. `RefundPassword` verilmezse `Password`
+kullanılıyor — bankanın ayrı bir iade şifresi tanımladığı kurulumlarda
+bu alan doldurulmalı, yoksa satış çalışırken yalnızca iade ve iptal imza
+hatası verir ve sorun üretime kadar görünmez.
+
+İade, iptal ve provizyon kapama orijinal işlemin banka referansıyla
+eşlenir; bu değer zorunludur:
+
+```go
+gateway.Refund(ctx, anadolupay.RefundPaymentData{
+	PaymentID: "ODM-TEST1",
+	Amount:    &amount,
+	Metadata:  map[string]any{"ref_ret_num": "..."},
+})
+```
+
+#### Bayi (SubMerchantID)
+
+Bayi terminallerinde Garanti her finansal istekte bayi kodunu zorunlu
+tutar; alan gitmezse işlem `0809` ile reddedilir.
+
+```go
+garanti.Config{
+	SubMerchantID:        "BAYI001",
+	SubMerchantPlacement: garanti.SubMerchantInTerminal, // varsayılan
+}
+```
+
+Varsayılan yerleşim `Terminal` düğümünün içidir — Garanti'nin bayi (B2B)
+dokümanı yerini böyle tanımlıyor. Kök yerleşim için
+`garanti.SubMerchantAtRoot` kullanılır. Tanınmayan bir yerleşim adı
+geçit kurulurken reddedilir: serbest metin bir yol kabul etmek, yazım
+hatası olan bir değerin sessizce yanlış düğüm yaratmasına ve işlemin
+nedeni görünmeyen bir `0809` ile reddedilmesine yol açardı.
+
+Bayi tanımı **kart bazlıdır**: her bayinin kullanacağı kart numaraları
+banka panelinde tanımlanır ve gönderilen kart o bayi altında kayıtlı
+değilse işlem reddedilir.
+
+Bayi kodu imza hesaplandıktan sonra ekleniyor ve bu güvenli — istek
+imzası sabit beş alan üzerinden hesaplanıyor, bayi kodu o listede yok.
 
 ### Sahte geçit
 

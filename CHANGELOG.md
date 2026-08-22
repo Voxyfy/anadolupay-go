@@ -50,6 +50,22 @@ kurmak ve onu ağ çağrısı yapmayan bir sürücüyle uçtan uca kanıtlamak.
   ISO-8859-9 kodlu XML, 3D Secure/Pay/Host modelleri, iade, iptal,
   provizyon kapama, birleşik ORDERSTATUS çözümlemesi, hareket dökümü,
   tekrarlayan ödeme.
+- `gateway/garanti` — üç ayrı imza şeması, kuruş cinsinden tutarlar,
+  3D Secure ve 3D Pay modelleri, iade, iptal, provizyon kapama, durum,
+  BIN, hareket dökümü, tekrarlayan ödeme, bayi (SubMerchantID) desteği.
+
+### Garanti bayi kodu: serbest yol yerine adlandırılmış yerleşim
+
+PHP ve Node sürümleri bayi kodunun yazılacağı düğümü serbest bir nokta
+ayrılmış yol olarak alıyor (`sub_merchant_id_path`). Bu yaklaşımın sessiz
+bir hata modu var: yazım hatası olan bir yol geçerli sayılıyor, isteğe
+yanlış adlı bir düğüm ekleniyor ve banka işlemi `0809` ile reddediyor —
+hatanın nedeni de hiçbir yerde görünmüyor.
+
+Go sürümü yerine iki adlandırılmış yerleşim sunuyor
+(`SubMerchantInTerminal`, `SubMerchantAtRoot`) ve tanınmayan bir değeri
+geçit kurulurken reddediyor. Varsayılan, B2B dokümanının tanımladığı
+`Terminal` düğümü.
 
 Banka sürücüleri için üç altyapı parçası eklendi: `internal/charset`
 (ISO-8859-9), `internal/bankxml` (XML kodlama/çözme, bayt güvenli
