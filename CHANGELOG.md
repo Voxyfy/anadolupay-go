@@ -3,15 +3,20 @@
 `github.com/Voxyfy/anadolupay-go` üzerindeki tüm kayda değer
 değişiklikler bu dosyada tutulur.
 
-## v0.1.0 - 2026-08-22
+## v1.0.0 - 2026-08-23
 
-İlk sürüm: çekirdek ve sahte sürücü.
+İlk sürüm: çekirdek ve on dokuz sürücü.
 
 ### Kapsam
 
-Paket, PHP ve Node sürümlerinin çekirdeğini Go'ya taşıyor. Gerçek banka
-ve sağlayıcı sürücüleri henüz yok; bu sürümün işi mimariyi doğru
-kurmak ve onu ağ çağrısı yapmayan bir sürücüyle uçtan uca kanıtlamak.
+Paket, PHP ve Node sürümlerini Go'ya taşıyor. Node sürümündeki tüm
+sürücüler karşılığını buldu; eksik sürücü yok.
+
+**Sürücüler yalnızca taklit sunucuya karşı ölçüldü, gerçek sağlayıcıya
+karşı değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
+sürümleriyle birebir aynı ve birim testleriyle doğrulanmış durumda; ama
+bir sağlayıcının canlı ucunun bunları kabul ettiği bu pakette henüz
+ölçülmedi.
 
 - `Gateway` sözleşmesi (satış, doğrulama, iade) ve sekiz yetenek
   arayüzü: `Canceller`, `StatusQuerier`, `PreAuthorizer`, `BinQuerier`,
@@ -230,7 +235,7 @@ taşınmadı; gerekçeleri uygunluk testinde açık listede duruyor.
 
 ### Eşzamanlılık
 
-`Client` ve `gateway/fake` eşzamanlı kullanıma uygundur. PHP ve Node
-sürümlerinde gerekmeyen bir koruma bu: Go'da aynı nesneye birden fazla
-goroutine'den erişilmesi olağandır ve kilitsiz bir harita eşzamanlı
-yazımda programı düşürür. Testler `-race` altında çalıştırılıyor.
+Tüm geçitler eşzamanlı kullanıma uygundur. PHP ve Node sürümlerinde
+gerekmeyen bir koruma bu: Go'da aynı nesneye birden fazla goroutine'den
+erişilmesi olağandır ve kilitsiz bir harita eşzamanlı yazımda programı
+düşürür. Testler `-race` altında çalıştırılıyor.
