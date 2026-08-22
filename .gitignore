@@ -1,0 +1,9 @@
+# Go
+*.test
+*.out
+coverage.txt
+
+# Editör
+.idea/
+.vscode/
+.DS_Store
