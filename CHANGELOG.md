@@ -3,6 +3,19 @@
 `github.com/Voxyfy/anadolupay-go` üzerindeki tüm kayda değer
 değişiklikler bu dosyada tutulur.
 
+## v1.0.1 - 2026-08-23
+
+Yalnızca doküman ve depo düzeni. Go kodunda değişiklik yok; bu sürümü
+atlamak davranışsal bir fark yaratmaz.
+
+- README yeniden düzenlendi: banka ve altyapı adlarını taşıyan bir
+  "hangi banka hangi sürücüde" tablosu, sık sorulan sorular, yol
+  haritası, geliştirme ve katkı bölümleri eklendi. Hangi sürücünün hangi
+  bankaları kapsadığı düz yazı yerine tabloda duruyor.
+- `LICENSE.md` dosyası `LICENSE` olarak yeniden adlandırıldı; lisans
+  tespiti uzantısız ada bakan araçlarda çalışmıyordu.
+- Depo başlığı için `.github/banner.png` eklendi.
+
 ## v1.0.0 - 2026-08-23
 
 İlk sürüm: çekirdek ve on dokuz sürücü.
