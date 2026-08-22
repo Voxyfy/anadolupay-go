@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Voxyfy/anadolupay-go"
+	"github.com/Voxyfy/anadolupay-go/internal/driver"
 )
 
 const (
@@ -875,15 +876,15 @@ func TestBeklenmeyenHTTPDurumu(t *testing.T) {
 	}
 }
 
-func TestRandomStringUzunluk(t *testing.T) {
+func TestRandomHexUzunluk(t *testing.T) {
 	for _, length := range []int{8, 15, 16, 32} {
-		value, err := randomString(length)
+		value, err := driver.RandomHex("paytr", length)
 		if err != nil {
 			t.Fatalf("beklenmeyen hata: %v", err)
 		}
 
 		if len(value) != length {
-			t.Errorf("randomString(%d) uzunluğu %d", length, len(value))
+			t.Errorf("RandomHex(%d) uzunluğu %d", length, len(value))
 		}
 	}
 }

@@ -20,11 +20,9 @@ package paytr
 import (
 	"context"
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -33,6 +31,7 @@ import (
 	"time"
 
 	"github.com/Voxyfy/anadolupay-go"
+	"github.com/Voxyfy/anadolupay-go/internal/driver"
 	"github.com/Voxyfy/anadolupay-go/internal/transport"
 )
 
@@ -184,7 +183,7 @@ func (g *Gateway) CreatePayment(
 		return anadolupay.PaymentResponse{}, err
 	}
 
-	successURL, err := requireURL(normalized.SuccessURL, "SuccessURL")
+	successURL, err := driver.RequireURL(driverName, normalized.SuccessURL, "SuccessURL")
 	if err != nil {
 		return anadolupay.PaymentResponse{}, err
 	}
@@ -225,7 +224,7 @@ func (g *Gateway) nonSecurePayment(
 		return anadolupay.PaymentResponse{}, err
 	}
 
-	approved := pick(response, "status") == "success"
+	approved := driver.Pick(response, "status") == "success"
 
 	result := anadolupay.PaymentResponse{
 		Success:   approved,
@@ -234,8 +233,8 @@ func (g *Gateway) nonSecurePayment(
 	}
 
 	if !approved {
-		result.ErrorMessage = pick(response, "reason", "err_msg")
-		result.ErrorCode = pick(response, "err_no")
+		result.ErrorMessage = driver.Pick(response, "reason", "err_msg")
+		result.ErrorCode = driver.Pick(response, "err_no")
 	}
 
 	return result, nil
@@ -253,11 +252,11 @@ func (g *Gateway) Verify(
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "hash_mismatch",
-			"orderId": pick(data.Payload, "merchant_oid"),
+			"orderId": driver.Pick(data.Payload, "merchant_oid"),
 		})
 	}
 
-	approved := pick(data.Payload, "status") == "success"
+	approved := driver.Pick(data.Payload, "status") == "success"
 
 	status := anadolupay.VerificationFailed
 	if approved {
@@ -266,7 +265,7 @@ func (g *Gateway) Verify(
 
 	return anadolupay.VerificationResponse{
 		Success:   approved,
-		PaymentID: pick(data.Payload, "merchant_oid"),
+		PaymentID: driver.Pick(data.Payload, "merchant_oid"),
 		Status:    status,
 		Raw:       data.Payload,
 	}, nil
@@ -278,16 +277,16 @@ func (g *Gateway) Verify(
 //
 //	merchant_oid + merchant_salt + status + total_amount
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
-	incoming := pick(payload, "hash")
+	incoming := driver.Pick(payload, "hash")
 	if incoming == "" {
 		return false
 	}
 
 	expected := g.sign(
-		pick(payload, "merchant_oid") +
+		driver.Pick(payload, "merchant_oid") +
 			g.merchantSalt +
-			pick(payload, "status") +
-			pick(payload, "total_amount"),
+			driver.Pick(payload, "status") +
+			driver.Pick(payload, "total_amount"),
 	)
 
 	// Sabit süreli karşılaştırma: imzayı bayt bayt sızdıran bir
@@ -322,7 +321,7 @@ func (g *Gateway) Refund(
 		return anadolupay.RefundResponse{}, err
 	}
 
-	approved := pick(response, "status") == "success"
+	approved := driver.Pick(response, "status") == "success"
 
 	result := anadolupay.RefundResponse{
 		Success: approved,
@@ -330,9 +329,9 @@ func (g *Gateway) Refund(
 	}
 
 	if approved {
-		result.RefundID = pick(response, "merchant_oid")
+		result.RefundID = driver.Pick(response, "merchant_oid")
 	} else {
-		result.ErrorMessage = pick(response, "err_msg")
+		result.ErrorMessage = driver.Pick(response, "err_msg")
 	}
 
 	return result, nil
@@ -356,25 +355,25 @@ func (g *Gateway) Status(
 		return anadolupay.StatusResponse{}, err
 	}
 
-	if pick(response, "status") != "success" {
+	if driver.Pick(response, "status") != "success" {
 		return anadolupay.StatusNotFound(orderID, response), nil
 	}
 
 	result := anadolupay.StatusResponse{
 		Found:           true,
 		OrderID:         orderID,
-		TransactionTime: pick(response, "payment_date"),
+		TransactionTime: driver.Pick(response, "payment_date"),
 		Raw:             response,
 	}
 
 	// PayTR sorgu yanıtlarında tutarları kuruş cinsinden bildirir.
-	refunded := minorUnits(pick(response, "returned_amount"))
+	refunded := minorUnits(driver.Pick(response, "returned_amount"))
 	if refunded > 0 {
 		amount := anadolupay.FromMinorUnits(refunded, "TRY")
 		result.RefundedAmount = &amount
 	}
 
-	if total := minorUnits(pick(response, "total_amount", "payment_amount")); total != 0 {
+	if total := minorUnits(driver.Pick(response, "total_amount", "payment_amount")); total != 0 {
 		amount := anadolupay.FromMinorUnits(total, "TRY")
 		result.Amount = &amount
 	}
@@ -383,7 +382,7 @@ func (g *Gateway) Status(
 	// PayTR tarafında hâlâ "success" bildirir, iade yalnızca
 	// returned_amount alanından anlaşılır. Bu yüzden sözlük yerine
 	// burada, bir arada değerlendiriliyor.
-	switch pick(response, "payment_status") {
+	switch driver.Pick(response, "payment_status") {
 	case "success":
 		if result.RefundedAmount != nil {
 			result.Status = anadolupay.StatusRefunded
@@ -423,19 +422,19 @@ func (g *Gateway) BinLookup(
 		return anadolupay.BinResponse{}, err
 	}
 
-	if pick(response, "status") != "success" {
+	if driver.Pick(response, "status") != "success" {
 		return anadolupay.BinNotFound(response), nil
 	}
 
 	result := anadolupay.BinResponse{
 		Found:    true,
-		BankName: pick(response, "bankName", "bank_name"),
-		Brand:    strings.ToLower(pick(response, "brand", "schema")),
-		Type:     strings.ToLower(pick(response, "cardType", "card_type")),
+		BankName: driver.Pick(response, "bankName", "bank_name"),
+		Brand:    strings.ToLower(driver.Pick(response, "brand", "schema")),
+		Type:     strings.ToLower(driver.Pick(response, "cardType", "card_type")),
 		Raw:      response,
 	}
 
-	if commercial := pick(response, "businessCard"); commercial != "" {
+	if commercial := driver.Pick(response, "businessCard"); commercial != "" {
 		value := commercial == "1"
 		result.Commercial = &value
 	}
@@ -454,7 +453,7 @@ func (g *Gateway) InstallmentOptions(
 	amount anadolupay.Money,
 	_ string,
 ) ([]anadolupay.InstallmentOption, error) {
-	requestID, err := randomString(16)
+	requestID, err := driver.RandomHex(driverName, 16)
 	if err != nil {
 		return nil, err
 	}
@@ -531,16 +530,9 @@ func (g *Gateway) paymentFields(
 	data anadolupay.CreatePaymentData,
 	secure bool,
 ) (map[string]string, error) {
-	card, err := data.ResolvedCard()
+	card, err := driver.RequireCard(driverName, data)
 	if err != nil {
 		return nil, err
-	}
-
-	if card == nil {
-		return nil, anadolupay.PaymentFailedError(
-			"PayTR ödemeleri için kart bilgisi zorunludur",
-			map[string]any{"driver": driverName, "orderId": data.OrderID, "model": string(data.Model)},
-		)
 	}
 
 	installment := 0
@@ -568,13 +560,13 @@ func (g *Gateway) paymentFields(
 		"payment_amount":    data.Amount.DecimalString(),
 		"installment_count": strconv.Itoa(installment),
 		"currency":          payTRCurrency(data.Amount.Currency()),
-		"non_3d":            boolFlag(!secure),
-		"sync_mode":         boolFlag(!secure),
+		"non_3d":            driver.Flag(!secure),
+		"sync_mode":         driver.Flag(!secure),
 		"user_name":         anadolupay.MapString(data.Customer, "name"),
 		"user_address":      anadolupay.MapString(data.Customer, "address"),
-		"user_phone":        pickMap(data.Customer, "phone", "gsm_number"),
-		"test_mode":         boolFlag(g.testMode),
-		"debug_on":          boolFlag(g.testMode),
+		"user_phone":        driver.PickFrom(data.Customer, "phone", "gsm_number"),
+		"test_mode":         driver.Flag(g.testMode),
+		"debug_on":          driver.Flag(g.testMode),
 		"client_lang":       lang,
 		"user_basket":       basket,
 		"payment_type":      "card",
@@ -657,14 +649,6 @@ func payTRCurrency(currency string) string {
 	return code
 }
 
-func boolFlag(value bool) string {
-	if value {
-		return "1"
-	}
-
-	return "0"
-}
-
 // minorUnits, PayTR'nin kuruş cinsinden bildirdiği tutarı okur.
 func minorUnits(value string) int64 {
 	parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
@@ -684,70 +668,4 @@ func roundHalfUp(value float64) int64 {
 	}
 
 	return int64(value + 0.5)
-}
-
-// pick, yanıt kaydından alanı harf büyüklüğüne duyarsız okur.
-// Sağlayıcılar dönüş alan adlarının harf düzenini belgeledikleriyle
-// tutarlı kullanmayabiliyor.
-func pick(payload map[string]any, keys ...string) string {
-	lowered := make(map[string]string, len(payload))
-
-	for key, value := range payload {
-		if value == nil {
-			continue
-		}
-
-		switch value.(type) {
-		case map[string]any, []any:
-			continue
-		}
-
-		lowered[strings.ToLower(key)] = anadolupay.StringValue(value)
-	}
-
-	for _, key := range keys {
-		if value := lowered[strings.ToLower(key)]; value != "" {
-			return value
-		}
-	}
-
-	return ""
-}
-
-// pickMap, müşteri kaydından sırayla denenen alanlardan ilk dolu olanı
-// döndürür.
-func pickMap(record map[string]any, keys ...string) string {
-	for _, key := range keys {
-		if value := anadolupay.MapString(record, key); value != "" {
-			return value
-		}
-	}
-
-	return ""
-}
-
-func requireURL(value, field string) (string, error) {
-	if value == "" {
-		return "", anadolupay.PaymentFailedError(
-			"PayTR ödemeleri için "+field+" zorunludur",
-			map[string]any{"driver": driverName, "field": field},
-		)
-	}
-
-	return value, nil
-}
-
-// randomString, imzaya girmeyen ama istek başına tekil olması gereken
-// değerler için rastgele dizgi üretir.
-func randomString(length int) (string, error) {
-	buffer := make([]byte, (length+1)/2)
-
-	if _, err := rand.Read(buffer); err != nil {
-		return "", anadolupay.PaymentFailedError(
-			"PayTR isteği için rastgele değer üretilemedi",
-			map[string]any{"driver": driverName},
-		)
-	}
-
-	return strings.ToUpper(hex.EncodeToString(buffer))[:length], nil
 }

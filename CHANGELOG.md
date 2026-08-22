@@ -33,17 +33,48 @@ kurmak ve onu ağ çağrısı yapmayan bir sürücüyle uçtan uca kanıtlamak.
 - `gateway/paytr` — form kodlu istekler, beş ayrı imza şeması, 3D form
   akışı ve 3D'siz doğrudan ödeme, iade, durum, BIN, taksit oranları,
   webhook onayı.
+- `gateway/tosla` — iki adımlı 3D akışı (oturum açma + form), sha512
+  imzası, UTC+3 zaman damgası, 3D Host yönlendirmesi, iade, iptal,
+  provizyon kapama, durum, iki ayrı taksit ucu, hareket dökümü.
+- `gateway/moka` — kimlik zarfı ve Data zarfının açılması, sonucun
+  CodeForHash üzerinden okunması, iade talebi ile iptalin ayrılması,
+  durum (PaymentStatus + TrxStatus birleşimi), BIN, hareket dökümü,
+  webhook onayı.
+- `gateway/tami` — iki katmanlı kimlik doğrulama (PG-Auth-Token + JWT
+  securityHash), 3D başlatma ve ayrı complete-3ds provizyonu, iade,
+  iptal, provizyon kapama, durum.
+- `gateway/paycell` — kart token ucu ile provizyon ucunun ayrılması, iki
+  aşamalı büyük-harf imzası, üç adımlı 3D akışı, iade, iptal, provizyon
+  kapama, durum.
 
-Ortak HTTP taşıma katmanı `internal/transport` altında. Orada
+Ortak HTTP taşıma katmanı `internal/transport`, sürücülerin paylaştığı
+küçük yardımcılar (harf duyarsız alan okuma, rastgele değer üretimi,
+kart ve adres zorunluluğu) `internal/driver` altında. Orada
 toplanmasının nedeni hata sınıflandırmasıdır: "bağlanamadım" ile "yanıt
 vermedi" arasındaki ayrım kurtarma davranışını belirler ve bu ayrımı her
 sürücüde yeniden yazmak, birinde yanlış yazılması demektir.
 
 Node sürümündeki `AbstractBankGateway` taban sınıfı **portlanmadı**. O
 sınıf on kadar banka sürücüsü arasında ortak akışı paylaşmak için var;
-bu fazda yalnızca iki sağlayıcı sürücüsü olduğu için ortaklığı şimdiden
-varsaymak spekülasyon olurdu. Banka sürücüleri geldiğinde paylaşılan
-kısım tahminle değil gerçek tekrardan çıkarılacak.
+altı sağlayıcı sürücüsü yazıldıktan sonra bile aralarında paylaşılabilen
+şey akış değil, birkaç küçük yardımcı çıktı — çünkü altısının 3D akışı
+birbirinden farklı: PayTR form döner, Tosla önce oturum açar, Moka
+yönlendirir, iyzico ve Tami hazır HTML döner, Paycell kartı önce token'a
+çevirir. Ortak taban sınıf bu farkları gizlemek yerine her sürücüde
+delinirdi.
+
+Paylaşılan kısım bu yüzden tahminle değil gerçek tekrardan çıkarıldı ve
+`internal/driver` içinde beş küçük işlevden oluşuyor.
+
+### Sağlayıcıya özgü durum eşlemeleri
+
+PayTR, Moka ve Tami'nin durum eşlemeleri paylaşılan veri katmanına
+girmedi ve sürücülerin içinde kaldı. Nedeni bunların saf bir kod
+aramasından fazlası olması: PayTR'de iade yalnızca `returned_amount`
+alanından anlaşılıyor, Moka'da `TrxStatus` `PaymentStatus`'u eziyor,
+Tami'de `paymentStatus` `orderStatus`'u geçersiz kılıyor, Paycell'de
+durum hiç kod alanından değil tutarların birleşiminden okunuyor. Yarısı
+tabloya, yarısı koda dağılan bir eşleme yanıltıcı olurdu.
 
 ### Go'ya özgü kararlar
 

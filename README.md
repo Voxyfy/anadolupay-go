@@ -16,16 +16,19 @@ Sürücüler aşama aşama ekleniyor. Protokol bilgisi PHP ve Node
 sürümlerinde çözülmüş durumda; buradaki iş onu Go'nun tip sistemine ve
 hata sözleşmesine oturtmak.
 
-| Sürücü | Paket | Durum |
+| Sürücü | Paket | Yetenekler |
 | --- | --- | --- |
-| Sahte geçit | `gateway/fake` | Hazır — ağ çağrısı yapmaz |
-| iyzico | `gateway/iyzico` | Hazır — uçtan uca sandbox testi yapılmadı |
-| PayTR | `gateway/paytr` | Hazır — uçtan uca sandbox testi yapılmadı |
+| Sahte geçit | `gateway/fake` | Durum sorgusu, iptal — ağ çağrısı yapmaz |
+| iyzico | `gateway/iyzico` | Durum, BIN, taksit |
+| PayTR | `gateway/paytr` | Durum, BIN, taksit, webhook onayı |
+| Tosla | `gateway/tosla` | Durum, iptal, ön provizyon, taksit, hareket dökümü |
+| Moka | `gateway/moka` | Durum, iptal, ön provizyon, BIN, hareket dökümü, webhook onayı |
+| Tami | `gateway/tami` | Durum, iptal, ön provizyon |
+| Paycell | `gateway/paycell` | Durum, iptal, ön provizyon |
 
-Sıradaki faz: Tami, Tosla, Paycell, Moka. Banka sanal POS'ları
-(NestPay/Asseco, Garanti, PosNet, PayFlex) daha sonra — test ortamları
-büyük ölçüde kapalı olduğu için o sürücüler ölçülemeyen kod anlamına
-geliyor.
+Sıradaki faz banka sanal POS'ları (NestPay/Asseco, Garanti, PosNet,
+PayFlex). Test ortamları büyük ölçüde kapalı olduğu için o sürücüler
+ölçülemeyen kod anlamına geliyor; bu yüzden sağlayıcılar önce geldi.
 
 **Testler taklit sunucuya karşı çalışıyor, gerçek sağlayıcıya karşı
 değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
@@ -168,6 +171,103 @@ if acknowledger, ok := gw.(anadolupay.WebhookAcknowledger); ok {
 
 Yetenekler: durum sorgusu, BIN sorgusu, taksit sorgusu, webhook onayı.
 İptal yoktur: PayTR gün sonu öncesi bile olsa yalnızca iade sunar.
+
+### Tosla
+
+```go
+gateway, err := tosla.New(tosla.Config{
+	ClientID:         os.Getenv("TOSLA_CLIENT_ID"),
+	APIUser:          os.Getenv("TOSLA_API_USER"),
+	SecretKey:        os.Getenv("TOSLA_SECRET_KEY"),
+	PaymentAPIURL:    "https://prepentegrasyon.tosla.com/api/Payment",
+	Gateway3DURL:     "https://prepentegrasyon.tosla.com/api/Payment/ProcessCardForm",
+	Gateway3DHostURL: "https://prepentegrasyon.tosla.com/api/Payment/threeDSecure",
+})
+```
+
+Tosla'nın 3D akışı iki adımlıdır ve bu onu diğerlerinden ayırır: önce
+sunucudan sunucuya bir ödeme oturumu açılır, sonra kart bilgileri o
+oturum kimliğiyle POST edilir. Yani `CreatePayment` ağa çıkar ve
+ardından yine bir form döner.
+
+Zaman damgası UTC+3'ten üretilir. Tosla damganın GMT+3 diliminde ve en
+fazla bir saat farkla olmasını şart koşuyor; sunucu UTC'de çalışıyorsa
+yerel saatten üretilen damga her isteği doğrulama hatasıyla reddettirir
+ve hata mesajı nedenini söylemez.
+
+### Moka
+
+```go
+gateway, err := moka.New(moka.Config{
+	DealerCode: os.Getenv("MOKA_DEALER_CODE"),
+	Username:   os.Getenv("MOKA_USERNAME"),
+	Password:   os.Getenv("MOKA_PASSWORD"),
+	BaseURL:    "https://service.refmoka.com",
+})
+```
+
+Moka'nın kendine özgü bir yeri var: ödemenin başarılı olup olmadığı ayrı
+bir alanda değil, ödeme başlatılırken dönen `CodeForHash` değerinden
+üretilen hash'te saklıdır. Bu değer saklanmalı ve doğrulama sırasında
+geri verilmelidir:
+
+```go
+response, err := gateway.CreatePayment(ctx, data)
+codeForHash := anadolupay.MapString(response.Raw, "code_for_hash")
+// codeForHash'i siparişle birlikte saklayın
+
+verification, err := gateway.Verify(ctx, anadolupay.VerifyPaymentData{
+	Payload: callbackBody,
+	Order:   map[string]any{"code_for_hash": codeForHash},
+})
+```
+
+`Refund` bir iade **talebi** oluşturur, iadeyi anında gerçekleştirmez.
+Aynı gün içinde parayı geri vermek için `Cancel` kullanılmalı.
+
+### Tami
+
+```go
+gateway, err := tami.New(tami.Config{
+	MerchantNumber: os.Getenv("TAMI_MERCHANT_NUMBER"),
+	TerminalNumber: os.Getenv("TAMI_TERMINAL_NUMBER"),
+	SecretKey:      os.Getenv("TAMI_SECRET_KEY"),
+	JWKKeyID:       os.Getenv("TAMI_JWK_KID"),
+	JWKKey:         os.Getenv("TAMI_JWK_K"),
+	BaseURL:        "https://api.tami.com.tr",
+})
+```
+
+Kimlik doğrulama iki katmanlıdır: `PG-Auth-Token` başlığı ve gövdedeki
+`securityHash` (HS512 ile imzalanmış bir JWT).
+
+Bu sürücünün paket içindeki en belirsiz noktası: `securityHash`'in JWT
+olduğu yorumu dokümandaki kod örneğine dayanıyor ama başka sayfalardaki
+örnek değerler nokta içermiyor — doküman kendi içinde çelişkili. Dönüş
+imzasının formülü de Tami tarafından hiç belgelenmemiş, bağımsız bir
+kaynaktan çıkarıldı. Ayrıntı için paket dokümantasyonuna bakın.
+
+### Paycell
+
+```go
+gateway, err := paycell.New(paycell.Config{
+	ApplicationName:     os.Getenv("PAYCELL_APP_NAME"),
+	ApplicationPassword: os.Getenv("PAYCELL_APP_PASSWORD"),
+	SecretKey:           os.Getenv("PAYCELL_SECRET_KEY"),
+	MerchantCode:        os.Getenv("PAYCELL_MERCHANT_CODE"),
+	TokenAPIURL:         "https://omccstb.turkcell.com.tr/paymentmanagement/rest/getCardTokenSecure",
+	PaymentAPIURL:       "https://tpay-test.turkcell.com.tr/tpay/provision/services/restful/getCardToken",
+	Gateway3DURL:        "https://omccstb.turkcell.com.tr/paymentmanagement/rest/threeDSecure",
+	MSISDN:              os.Getenv("PAYCELL_MSISDN"),
+})
+```
+
+Kart verisi ödeme ucuna hiç gitmez: önce ayrı bir uçta bir token'a
+çevrilir, ödeme o token ile yapılır. Bu yüzden iki taban adres vardır.
+
+İmza iki aşamalıdır ve **her iki aşamada da girdi büyük harfe
+çevrilir** — bu adım atlanırsa imza hiçbir zaman tutmaz, Paycell'in en
+sık düşülen tuzağı budur.
 
 ### Sahte geçit
 
