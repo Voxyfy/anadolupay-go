@@ -9,9 +9,11 @@ import (
 // eşler. Türk banka sanal POS'ları para birimini alfabetik kod yerine
 // sayısal kodla bekler (TRY => 949).
 //
-// Bu tablo, PHP ve Node sürümleriyle birlikte bakılması gereken saf
-// veridir; üç dilde ayrı ayrı tutulmak yerine ortak bir veri katmanına
-// taşınacaktır.
+// Tablonun kaynağı paketin kodu değil, data/currencies.json
+// dosyasıdır; aynı dosya PHP ve Node paketlerinde de birebir aynı
+// içerikle taşınır ve kanonik hâli
+// github.com/Voxyfy/anadolupay-data deposundadır. Sapması
+// TestParaBirimiVeriUygunlugu tarafından yakalanır.
 var currencyNumeric = map[string]string{
 	"TRY": "949",
 	"USD": "840",

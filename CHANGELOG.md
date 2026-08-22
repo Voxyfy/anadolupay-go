@@ -52,10 +52,27 @@ sürücüler eklendiğinde.
 
 ### Node sürümünden düzeltilen bir davranış
 
-Hassas veri temizleyici, PHP ve Node sürümlerinde yalnızca anahtarlı
-alanlara uygulanıyordu; bir dizinin doğrudan içinde duran kart numarası
-maskelenmeden geçiyordu. Go sürümünde anahtarsız değerler de biçimlerine
-göre denetleniyor. Aynı düzeltme diğer iki pakete de taşınacak.
+Hassas veri temizleyici Node sürümünde yalnızca anahtarlı alanlara
+uygulanıyordu; bir dizinin doğrudan içinde duran kart numarası
+maskelenmeden geçiyordu. Bu sürümde anahtarsız değerler de biçimlerine
+göre denetleniyor ve aynı düzeltme Node paketine de taşındı.
+
+PHP sürümü bu boşluğu taşımıyordu: dizi indeksini anahtar olarak dizgiye
+çevirip biçim denetimini yine uyguladığı için çıplak kart numarası
+zaten maskeleniyordu. Ölçülerek doğrulandı.
+
+### Paylaşılan veri
+
+Para birimi tablosu ve sağlayıcı durum sözlükleri artık `data/`
+altındaki JSON dosyalarına dayanıyor; aynı dosyalar PHP ve Node
+paketlerinde de birebir aynı içerikle taşınıyor ve kanonik hâlleri
+`Voxyfy/anadolupay-data` deposunda tutuluyor. `data_conformance_test.go`
+yerel tabloların bu dosyalardan sapmasını engelliyor. Ayrıntı için
+`data/README.md`.
+
+Sekiz durum sözlüğü bu sürümle geldi: NestPay, Garanti, BOA, Tosla,
+iyzico, Craftgate, Moka, Paratika. `PARAM` ve `AKBANK` bilinçli olarak
+taşınmadı; gerekçeleri uygunluk testinde açık listede duruyor.
 
 ### Eşzamanlılık
 

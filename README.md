@@ -255,6 +255,29 @@ yazılan numaranın farklı olmasına ve işlemin eşlenememesine yol açar.
 `gateway/fake` bu deseni uçtan uca gösterir ve ağ çağrısı yapmadığı
 için testlerde doğrudan kullanılabilir.
 
+## Paylaşılan veri
+
+Para birimi tablosu ve sağlayıcı durum sözlükleri `data/` altındaki JSON
+dosyalarına dayanır. Aynı dosyalar PHP ve Node paketlerinde de birebir
+aynı içerikle taşınır; kanonik hâli
+[Voxyfy/anadolupay-data](https://github.com/Voxyfy/anadolupay-data)
+deposundadır: bir sağlayıcının durum kodu eşlemesi
+değiştiğinde üçünde birlikte değişmesi gerekir, çünkü aynı bankanın
+aynı kodu üç dilde farklı duruma eşlenirse sapma sessizce olur.
+
+Dosyalar çalışma zamanında okunmaz; tablolar Go'da yazılıdır ve
+`data_conformance_test.go` bu tabloların dosyalardan sapmasını
+engeller. Sözlükler dışa kapalıdır — dışa açık bir `map`, tüketicinin
+çalışma zamanında durum eşlemesini bozmasına izin verirdi. Erişim
+eşleme işlevleriyle sağlanır:
+
+```go
+status := anadolupay.MapGarantiStatus("WAITINGPOSTAUTH") // pre_authorized
+```
+
+Kendi sözlüğünüzle çalışmanız gerekirse `MapStatus` doğrudan
+kullanılabilir. Ayrıntı ve güncelleme akışı için `data/README.md`.
+
 ## Diğer diller
 
 - **[Voxyfy/anadolupay](https://github.com/Voxyfy/anadolupay)** — PHP
