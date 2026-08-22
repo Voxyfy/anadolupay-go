@@ -24,6 +24,27 @@ kurmak ve onu ağ çağrısı yapmayan bir sürücüyle uçtan uca kanıtlamak.
 - Hata sınıflandırması ve hassas veri temizleyici.
 - `gateway/fake`: bellekte çalışan sahte geçit.
 
+### Sürücüler
+
+- `gateway/fake` — ağ çağrısı yapmayan sahte geçit.
+- `gateway/iyzico` — IYZWSv2 kimlik doğrulaması, dört ayrı yanıt imzası
+  şeması, webhook imzası, 3DS başlatma ve provizyon, iade, durum, BIN,
+  taksit.
+- `gateway/paytr` — form kodlu istekler, beş ayrı imza şeması, 3D form
+  akışı ve 3D'siz doğrudan ödeme, iade, durum, BIN, taksit oranları,
+  webhook onayı.
+
+Ortak HTTP taşıma katmanı `internal/transport` altında. Orada
+toplanmasının nedeni hata sınıflandırmasıdır: "bağlanamadım" ile "yanıt
+vermedi" arasındaki ayrım kurtarma davranışını belirler ve bu ayrımı her
+sürücüde yeniden yazmak, birinde yanlış yazılması demektir.
+
+Node sürümündeki `AbstractBankGateway` taban sınıfı **portlanmadı**. O
+sınıf on kadar banka sürücüsü arasında ortak akışı paylaşmak için var;
+bu fazda yalnızca iki sağlayıcı sürücüsü olduğu için ortaklığı şimdiden
+varsaymak spekülasyon olurdu. Banka sürücüleri geldiğinde paylaşılan
+kısım tahminle değil gerçek tekrardan çıkarılacak.
+
 ### Go'ya özgü kararlar
 
 Port birebir değil; üç yerde dilin sunduğu daha temiz yol seçildi.
@@ -49,6 +70,19 @@ davranış; bu yolu çağırana açık bırakmak gerekiyordu.
 `zod` kullanıyordu; üçünün karşılığı da standart kütüphanede var. Tek
 istisna ISO-8859-9 kodlaması olacak ve o da `x/text` ile gelecek —
 sürücüler eklendiğinde.
+
+### Doğrulanmayı bekleyen bir tutarsızlık: PayTR tutar biçimi
+
+PayTR sürücüsünde bir asimetri var ve olduğu gibi taşındı: istekler
+`payment_amount` ve `return_amount` alanlarını ondalıklı gönderiyor
+(`"199.90"`), ama sorgu yanıtlarındaki `total_amount` ve
+`returned_amount` kuruş cinsinden okunuyor (`19990`). Aynı sağlayıcının
+aynı birimi iki yerde farklı yorumlanıyor; ikisi birden doğru olamaz.
+
+Bu asimetri PHP ve Node sürümlerinde de birebir var. Tek bir dilde
+düzeltmek üç paket arasında sapma üretirdi, o yüzden dokunulmadı.
+Doğrusunu belirlemenin tek yolu PayTR sandbox'ına karşı tek bir ödeme
+denemek; sandbox erişimi olduğunda ilk kontrol edilecek şey bu olmalı.
 
 ### Node sürümünden düzeltilen bir davranış
 

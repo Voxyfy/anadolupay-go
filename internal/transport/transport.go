@@ -1,0 +1,238 @@
+// Package transport, sürücülerin paylaştığı HTTP taşıma katmanıdır.
+//
+// Paket internal altındadır: tüketiciye açılmaz, dolayısıyla API
+// taahhüdü doğurmaz ve sürücüler eklendikçe serbestçe değişebilir.
+//
+// Burada toplanmasının nedeni hata sınıflandırmasıdır. Bir bankayla
+// konuşurken "bağlanamadım" ile "yanıt vermedi" arasındaki ayrım
+// kurtarma davranışını belirler ve bu ayrımı her sürücüde yeniden
+// yazmak, birinde yanlış yazılması demektir.
+package transport
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/Voxyfy/anadolupay-go"
+)
+
+// maxResponseBytes, okunacak yanıt gövdesinin üst sınırıdır. Sınırsız
+// okumak, hatalı davranan bir ucun belleği tüketmesine izin verir.
+const maxResponseBytes = 8 << 20 // 8 MiB
+
+// DefaultTimeout, istek zaman aşımının varsayılanıdır.
+//
+// Zaman aşımının var olması zorunlu: yanıt vermeyen bir ucu süresiz
+// beklemek isteği tutan goroutine'i ve bağlantıyı kilitler. Süre
+// bilinçli olarak uzun — ödeme uçları yavaş olabilir ve erken kesmek
+// sonucu belirsiz bırakır.
+const DefaultTimeout = 30 * time.Second
+
+// Client, bir sağlayıcının ucuna istek atar. Eşzamanlı kullanıma
+// uygundur.
+type Client struct {
+	// Driver, hata bağlamlarında ve günlüklerde görünen sürücü adıdır.
+	Driver string
+
+	// BaseURL, isteklerin önüne eklenen kök adrestir.
+	BaseURL string
+
+	// Timeout sıfır ya da negatifse [DefaultTimeout] kullanılır.
+	Timeout time.Duration
+
+	// HTTPClient verilmezse http.DefaultClient kullanılır.
+	HTTPClient *http.Client
+
+	// Logger verilirse istek ve yanıt gövdeleri hassas veri
+	// temizlendikten sonra Debug seviyesinde kaydedilir.
+	Logger *slog.Logger
+}
+
+// PostJSON, JSON gövdeli bir istek gönderir ve yanıtı kayıt olarak
+// çözer.
+//
+// Gövde hazır bayt dizisi olarak alınır, burada yeniden kodlanmaz:
+// imza gövdenin gönderilen hâli üzerinden hesaplanan sürücülerde
+// (iyzico gibi) yeniden kodlamak imzayı sessizce bozar.
+func (c *Client) PostJSON(
+	ctx context.Context,
+	path string,
+	body []byte,
+	header http.Header,
+) (map[string]any, error) {
+	return c.post(ctx, path, body, "application/json", header)
+}
+
+// PostForm, form kodlu bir istek gönderir ve yanıtı kayıt olarak çözer.
+//
+// Alanlar url.Values ile kodlandığı için ada göre sıralı gider. Sıranın
+// önemli olduğu tek yer imzadır ve imza sürücüde alan alan
+// hesaplandığından buradaki sıra imzayı etkilemez.
+func (c *Client) PostForm(
+	ctx context.Context,
+	path string,
+	fields map[string]string,
+) (map[string]any, error) {
+	values := url.Values{}
+	for key, value := range fields {
+		values.Set(key, value)
+	}
+
+	return c.post(
+		ctx,
+		path,
+		[]byte(values.Encode()),
+		"application/x-www-form-urlencoded",
+		nil,
+	)
+}
+
+func (c *Client) post(
+	ctx context.Context,
+	path string,
+	body []byte,
+	contentType string,
+	header http.Header,
+) (map[string]any, error) {
+	status, raw, err := c.Send(ctx, path, body, contentType, header)
+	if err != nil {
+		return nil, err
+	}
+
+	scrubbed := anadolupay.ScrubBody(string(raw))
+
+	if status < 200 || status > 299 {
+		return nil, anadolupay.UnexpectedStatus(c.Driver, path, status, scrubbed, nil)
+	}
+
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil || decoded == nil {
+		return nil, anadolupay.UnreadableBody(c.Driver, path, scrubbed, nil)
+	}
+
+	return decoded, nil
+}
+
+// Send, isteği gönderir ve durum kodu ile ham gövdeyi döndürür. Yanıtı
+// çözümlemeyen sürücüler (hazır HTML sayfası dönen uçlar) bunu
+// doğrudan kullanır.
+func (c *Client) Send(
+	ctx context.Context,
+	path string,
+	body []byte,
+	contentType string,
+	header http.Header,
+) (int, []byte, error) {
+	c.debug("AnadoluPay isteği",
+		slog.String("driver", c.Driver),
+		slog.String("path", path),
+		slog.String("body", anadolupay.ScrubBody(string(body))),
+	)
+
+	timeout := c.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+
+	requestCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	request, err := http.NewRequestWithContext(
+		requestCtx,
+		http.MethodPost,
+		strings.TrimRight(c.BaseURL, "/")+path,
+		bytes.NewReader(body),
+	)
+	if err != nil {
+		return 0, nil, anadolupay.PaymentFailedError(
+			c.Driver+" isteği kurulamadı: "+err.Error(),
+			map[string]any{"driver": c.Driver, "path": path},
+		)
+	}
+
+	for key, values := range header {
+		for _, value := range values {
+			request.Header.Add(key, value)
+		}
+	}
+
+	request.Header.Set("Content-Type", contentType)
+
+	if request.Header.Get("Accept") == "" {
+		request.Header.Set("Accept", "application/json")
+	}
+
+	startedAt := time.Now()
+
+	response, err := c.httpClient().Do(request)
+	if err != nil {
+		return 0, nil, c.transportError(ctx, path, timeout, err)
+	}
+
+	defer func() {
+		// Gövde sonuna kadar okunup kapatılmazsa bağlantı havuza geri
+		// dönmez ve her istek yeni bağlantı açar.
+		_, _ = io.Copy(io.Discard, response.Body)
+		_ = response.Body.Close()
+	}()
+
+	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
+	if err != nil {
+		return 0, nil, anadolupay.UnreadableBody(c.Driver, path, "", map[string]any{
+			"reason_detail": err.Error(),
+		})
+	}
+
+	c.debug("AnadoluPay yanıtı",
+		slog.String("driver", c.Driver),
+		slog.String("path", path),
+		slog.Int("status", response.StatusCode),
+		slog.Duration("duration", time.Since(startedAt)),
+		slog.String("body", anadolupay.ScrubBody(string(raw))),
+	)
+
+	return response.StatusCode, raw, nil
+}
+
+// transportError, taşıma hatasını sınıflandırır.
+//
+// Ayrım kurtarma davranışını belirler: bağlantı hiç kurulmadıysa
+// yeniden denemek güvenlidir, zaman aşımında ise isteğin işlenip
+// işlenmediği bilinmez ve durum sorgusu gerekir.
+func (c *Client) transportError(ctx context.Context, path string, timeout time.Duration, err error) error {
+	// Çağıranın kendi context'i iptal edildiyse bu bizim
+	// sınıflandırdığımız bir hata değil; olduğu gibi iletilir.
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return err
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) {
+		return anadolupay.TimedOut(c.Driver, path, timeout, nil, err)
+	}
+
+	return anadolupay.ConnectionFailed(c.Driver, path, nil, err)
+}
+
+func (c *Client) httpClient() *http.Client {
+	if c.HTTPClient != nil {
+		return c.HTTPClient
+	}
+
+	return http.DefaultClient
+}
+
+func (c *Client) debug(message string, attrs ...any) {
+	if c.Logger == nil {
+		return
+	}
+
+	c.Logger.Debug(message, attrs...)
+}

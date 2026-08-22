@@ -12,15 +12,26 @@ yüzeyini sıfırda tutmak bilinçli bir karardır.
 
 ## Durum
 
-Bu sürüm **çekirdek ve sahte sürücüden** oluşur. Gerçek banka ve
-sağlayıcı sürücüleri aşama aşama eklenecektir; protokol bilgisi PHP ve
-Node sürümlerinde çözülmüş durumda, buradaki iş onu Go'nun tip sistemine
-ve hata sözleşmesine oturtmaktır.
+Sürücüler aşama aşama ekleniyor. Protokol bilgisi PHP ve Node
+sürümlerinde çözülmüş durumda; buradaki iş onu Go'nun tip sistemine ve
+hata sözleşmesine oturtmak.
 
-Bugün elde olan: veri yapıları, `Gateway` sözleşmesi ve yetenek
-arayüzleri, tutar/para birimi/sipariş numarası altyapısı, hata
-sınıflandırması, hassas veri temizleyici ve ağ çağrısı yapmayan
-`gateway/fake` sürücüsü.
+| Sürücü | Paket | Durum |
+| --- | --- | --- |
+| Sahte geçit | `gateway/fake` | Hazır — ağ çağrısı yapmaz |
+| iyzico | `gateway/iyzico` | Hazır — uçtan uca sandbox testi yapılmadı |
+| PayTR | `gateway/paytr` | Hazır — uçtan uca sandbox testi yapılmadı |
+
+Sıradaki faz: Tami, Tosla, Paycell, Moka. Banka sanal POS'ları
+(NestPay/Asseco, Garanti, PosNet, PayFlex) daha sonra — test ortamları
+büyük ölçüde kapalı olduğu için o sürücüler ölçülemeyen kod anlamına
+geliyor.
+
+**Testler taklit sunucuya karşı çalışıyor, gerçek sağlayıcıya karşı
+değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
+sürümleriyle birebir aynı ve birim testleriyle doğrulanmış durumda; ama
+bir sağlayıcının canlı ucunun bunları kabul ettiği bu pakette henüz
+ölçülmedi.
 
 ## Kurulum
 
@@ -101,6 +112,71 @@ devam edebilmesi için bir düğme bırakır. Alanlar ada göre sıralı
 yazılır: sıralamadan üretilen HTML her çağrıda farklı çıkar, bu da
 testleri kırılgan yapar ve iki çıktıyı karşılaştırmayı imkânsız hâle
 getirir.
+
+## Sürücüler
+
+### iyzico
+
+```go
+gateway, err := iyzico.New(iyzico.Config{
+	BaseURL:            "https://sandbox-api.iyzipay.com",
+	APIKey:             os.Getenv("IYZICO_API_KEY"),
+	SecretKey:          os.Getenv("IYZICO_SECRET_KEY"),
+	DefaultCallbackURL: "https://magaza.example/odeme/donus",
+})
+```
+
+iyzico 3D adımında form alanları değil, base64 kodlanmış hazır bir HTML
+sayfası döner; sürücü onu çözer ve `PaymentResponse.HTMLContent` içinde
+verir. Her yanıt ve geri dönüş imzayla doğrulanır.
+
+`Refund` çağrısında tutar vermek önerilir: iyzico'da tutar zorunludur ve
+boş bırakıldığında sürücü ödemenin tahsil edilen tutarını sorgulayıp onu
+gönderir. Kısmi iade yapılmış bir ödemede bu tutar kalan bakiyeden büyük
+olabilir ve iyzico işlemi reddeder — fazla iade etmektense hata vermek
+doğru davranış.
+
+Yetenekler: durum sorgusu, BIN sorgusu, taksit sorgusu. İptal yoktur;
+iyzico yalnızca iade ucu verir.
+
+### PayTR
+
+```go
+gateway, err := paytr.New(paytr.Config{
+	MerchantID:   os.Getenv("PAYTR_MERCHANT_ID"),
+	MerchantKey:  os.Getenv("PAYTR_MERCHANT_KEY"),
+	MerchantSalt: os.Getenv("PAYTR_MERCHANT_SALT"),
+	TestMode:     true,
+})
+```
+
+PayTR bir banka değil ödeme kuruluşudur: tüm bankaların kartlarını tek
+entegrasyonla kabul eder. 3D akışında sürücü ağa çıkmaz, müşteri
+tarayıcısının PayTR'ye POST edeceği imzalı formu döner — kart alanları
+da bu forma dâhildir, yani kart verisi satıcı sunucusundan geçer.
+
+Bildirimi kapatmak için PayTR düz metin `OK` bekler; başka bir gövde
+dönerse bildirimi saatlerce yeniden gönderir. Sürücü bunu
+`WebhookAcknowledger` arayüzüyle bildirir:
+
+```go
+if acknowledger, ok := gw.(anadolupay.WebhookAcknowledger); ok {
+	w.Header().Set("Content-Type", acknowledger.WebhookAcknowledgementContentType())
+	fmt.Fprint(w, acknowledger.WebhookAcknowledgement(true))
+}
+```
+
+Yetenekler: durum sorgusu, BIN sorgusu, taksit sorgusu, webhook onayı.
+İptal yoktur: PayTR gün sonu öncesi bile olsa yalnızca iade sunar.
+
+### Sahte geçit
+
+```go
+gateway := fake.New()
+```
+
+Ağ çağrısı yapmaz, işlemleri bellekte tutar. Belirli bir siparişi
+başarısız kılmak için `fake.WithApprover` kullanılır.
 
 ## Tutarlar
 

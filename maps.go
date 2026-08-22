@@ -81,3 +81,24 @@ func lookupMap(record map[string]any, key string) (map[string]any, bool) {
 
 	return nested, ok
 }
+
+// StringValue, sağlayıcı yanıtından gelen gevşek bir değeri dizgiye
+// çevirir. Sürücüler yanıtları map[string]any olarak okuduğu için bu
+// çevrim her sürücüde gerekir.
+//
+// Sayısal değerler bilimsel gösterime kaymaz: encoding/json sayıları
+// float64 olarak çözer ve 1999000 gibi bir tutar fmt ile "1.999e+06"
+// yazılabilir. Böyle bir dizgi imzaya girdiğinde işlem reddedilir.
+func StringValue(value any) string { return toString(value) }
+
+// MapString, bir kayıttan alanı dizgi olarak okur; alan yoksa boş dizgi
+// döner.
+func MapString(record map[string]any, key string) string {
+	return lookupString(record, key)
+}
+
+// MapRecord, bir kayıttan iç içe kaydı okur. Değer kayıt değilse ikinci
+// dönüş false olur.
+func MapRecord(record map[string]any, key string) (map[string]any, bool) {
+	return lookupMap(record, key)
+}
