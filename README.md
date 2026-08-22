@@ -1,14 +1,60 @@
-# AnadoluPay (Go)
+# AnadoluPay (Go) — Türk bankaları için sanal POS ve ödeme kütüphanesi
 
-Türk bankaları ve ödeme sağlayıcıları için tek arayüzlü ödeme
-kütüphanesi. Aynı mimarinin PHP
-([voxyfy/anadolupay](https://github.com/Voxyfy/anadolupay)) ve Node.js
-([@voxyfy/anadolupay-node](https://github.com/Voxyfy/anadolupay-node))
-sürümlerinden taşınmıştır.
+<p align="center">
+  <img src=".github/banner.png" alt="anadolupay-go — Türk bankaları için Go ödeme kütüphanesi" width="640">
+</p>
 
-Dış bağımlılığı yoktur. XML/JSON çözümleme, imza hesabı ve HTTP taşıması
-standart kütüphaneyle yapılır — para taşıyan bir kütüphanede bağımlılık
-yüzeyini sıfırda tutmak bilinçli bir karardır.
+<p align="center">
+  <a href="https://pkg.go.dev/github.com/Voxyfy/anadolupay-go"><img src="https://pkg.go.dev/badge/github.com/Voxyfy/anadolupay-go.svg" alt="Go Reference"></a>
+  <a href="https://github.com/Voxyfy/anadolupay-go/tags"><img src="https://img.shields.io/github/v/tag/Voxyfy/anadolupay-go?label=s%C3%BCr%C3%BCm&color=00ADD8" alt="Sürüm"></a>
+  <img src="https://img.shields.io/badge/go-1.23%2B-00ADD8" alt="Go 1.23 veya üstü">
+  <img src="https://img.shields.io/badge/ba%C4%9F%C4%B1ml%C4%B1l%C4%B1k-0-brightgreen" alt="Sıfır dış bağımlılık">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-MIT-blue" alt="MIT lisansı"></a>
+</p>
+
+**Türk bankalarının sanal POS sistemleri ve ödeme kuruluşları için tek
+arayüzlü, framework'e bağımlı olmayan bir Go ödeme kütüphanesi.** 3D
+Secure, ön provizyon, provizyon kapama, iade, iptal, durum sorgusu,
+taksit sorgusu, BIN sorgusu ve tekrarlayan ödeme — hepsi aynı `Gateway`
+arayüzünün arkasında.
+
+Tek arayüzle **19 sürücü, 25'ten fazla banka ve ödeme kuruluşu**: Akbank,
+İş Bankası, Ziraat Bankası, Halkbank, QNB Finansbank, TEB, Şekerbank,
+Anadolubank, ING (NestPay/Asseco), Garanti BBVA (GVPS), Yapı Kredi
+(PosNet), Albaraka Türk (PosNet V1), VakıfBank (PayFlex), DenizBank
+(InterPos), Kuveyt Türk ve Vakıf Katılım (BOA), Ziraat Katılım ve Enpara
+(PayFor), iyzico, PayTR, Tosla, Moka United, Paycell, Tami, Paratika
+(Payten) ve Craftgate.
+
+```bash
+go get github.com/Voxyfy/anadolupay-go
+```
+
+## Neden bu paket var
+
+Go tarafında Türk ödeme ekosistemi fiilen boş. Ölçtüğümüzde gördüğümüz
+şuydu: mevcut kütüphaneler tek bir bankayı ya da tek bir protokolü
+kapsıyor, çoğu yıllardır güncellenmiyor ve onlarca sağlayıcıyı tek
+arayüzde toplayan testli bir paket yok. Craftgate tek istisna — onun
+resmi ve bakımlı bir Go istemcisi var.
+
+Bu paketin dayandığı üç şey:
+
+- **Protokoller sıfırdan çıkarılmadı.** Aynı mimarinin PHP
+  ([voxyfy/anadolupay](https://github.com/Voxyfy/anadolupay)) ve Node.js
+  ([@voxyfy/anadolupay-node](https://github.com/Voxyfy/anadolupay-node))
+  sürümleri gerçek banka test ortamlarına karşı tek tek ölçülerek
+  doğrulanmıştı. İmza sırası, alan adları, 3D Secure akışının
+  dokümanlarda yazmayan gerçek davranışı elimizdeydi.
+- **Sıfır dış bağımlılık.** XML/JSON çözümleme, ISO-8859-9 kodlama, imza
+  hesabı ve HTTP taşıması standart kütüphaneyle yapılır. Para taşıyan
+  bir kütüphanede bağımlılık yüzeyini sıfırda tutmak bilinçli bir
+  karardır; `go.mod` bu yüzden Go 1.23'te duruyor ve tüketiciyi daha
+  yeni bir sürüme zorlamıyor.
+- **Kod çevirmek, protokolü yeniden ölçmek değildir.** PHP tarafındaki
+  en kalıcı ders şu: bir sürücünün "doğru yazılmış olması" ile "gerçekten
+  bir bankaya karşı çalışması" ayrı şeyler. Bu paketteki testler taklit
+  sunucuya karşı çalışıyor; canlı doğrulama hâlâ yol haritasında.
 
 ## Durum
 
@@ -38,24 +84,53 @@ hata sözleşmesine oturtmaktı.
 | Paratika | `gateway/paratika` | Durum, iptal, ön provizyon, BIN, taksit, hareket dökümü |
 | Craftgate | `gateway/craftgate` | Durum, ön provizyon, BIN, taksit, hareket dökümü, webhook imzası |
 
-`gateway/asseco` tek başına dokuz bankayı kapsıyor: Akbank, İş Bankası,
-Ziraat, Halkbank, QNB Finansbank, TEB, Şekerbank, Anadolubank ve ING
-aynı NestPay protokolünü kullanıyor. Banka adı yapılandırmada veriliyor.
+### Hangi banka hangi sürücüde
 
-`gateway/payflex` VakıfBank, Ziraat Bankası ve İş Bankası'nın PayFlex
-kurulumlarını kapsıyor; banka adı yapılandırmada veriliyor.
+Bir sanal POS altyapısını birden çok banka paylaşıyor; o yüzden sürücü
+sayısı banka sayısından az. Banka adı yapılandırmada veriliyor.
 
-`gateway/payfor` QNB Finansbank, Enpara ve Ziraat Katılım
-kurulumlarını kapsıyor; banka adı yapılandırmada veriliyor.
-`gateway/interpos` Denizbank'ın Intertech altyapısıdır.
+| Banka / kuruluş | Altyapı | Sürücü |
+| --- | --- | --- |
+| Akbank | NestPay / Asseco | `gateway/asseco` |
+| Akbank (yeni JSON API) | Akbank POS | `gateway/akbankpos` |
+| İş Bankası | NestPay / Asseco | `gateway/asseco` |
+| Ziraat Bankası | NestPay / Asseco | `gateway/asseco` |
+| Halkbank | NestPay / Asseco | `gateway/asseco` |
+| QNB Finansbank | NestPay / Asseco | `gateway/asseco` |
+| TEB | NestPay / Asseco | `gateway/asseco` |
+| Şekerbank | NestPay / Asseco | `gateway/asseco` |
+| Anadolubank | NestPay / Asseco | `gateway/asseco` |
+| ING | NestPay / Asseco | `gateway/asseco` |
+| Garanti BBVA | GVPS | `gateway/garanti` |
+| Yapı Kredi | PosNet (XML) | `gateway/posnet` |
+| Albaraka Türk | PosNet V1 (JSON) | `gateway/posnetv1` |
+| VakıfBank | PayFlex V4 | `gateway/payflex` |
+| Ziraat Bankası (PayFlex) | PayFlex V4 | `gateway/payflex` |
+| İş Bankası (PayFlex) | PayFlex V4 | `gateway/payflex` |
+| DenizBank | InterPos (Intertech) | `gateway/interpos` |
+| QNB Finansbank (PayFor) | PayFor | `gateway/payfor` |
+| Enpara | PayFor | `gateway/payfor` |
+| Ziraat Katılım | PayFor | `gateway/payfor` |
+| Kuveyt Türk | BOA / TDV2.0 | `gateway/kuveytpos` |
+| Vakıf Katılım | BOA | `gateway/vakifkatilim` |
+| iyzico | — | `gateway/iyzico` |
+| PayTR | — | `gateway/paytr` |
+| Tosla (AkÖde) | — | `gateway/tosla` |
+| Moka United | — | `gateway/moka` |
+| Paycell (Turkcell) | — | `gateway/paycell` |
+| Tami | — | `gateway/tami` |
+| Paratika (Payten) | çoklu sanal POS | `gateway/paratika` |
+| Craftgate | çoklu sanal POS | `gateway/craftgate` |
 
-`gateway/akbankpos` Akbank'ın NestPay'in yerini alan JSON API'sidir;
-Akbank'ın eski kurulumu `gateway/asseco` içinde yaşamaya devam ediyor.
+Üç ayrıntı tabloda görünmüyor:
 
-`gateway/paratika` (Payten) ve `gateway/craftgate` banka değil, birden
-çok sanal POS'u tek API arkasında toplayan platformlardır.
-
-Node sürümündeki tüm sürücüler taşındı; eksik sürücü yok.
+- **Akbank iki kez geçiyor** çünkü iki ayrı altyapısı var. Yeni JSON
+  API'si `gateway/akbankpos`, NestPay tabanlı eski kurulumu
+  `gateway/asseco` içinde yaşamaya devam ediyor.
+- **Paratika ve Craftgate banka değil**, birden çok sanal POS'u tek API
+  arkasında toplayan platformlar.
+- **Param taşınmadı.** Sanal POS altyapısı TMSF kayyımlığında fiilen
+  kapalı olduğu için PHP sürümünde de aktif sürdürülmüyor.
 
 **Testler taklit sunucuya karşı çalışıyor, gerçek sağlayıcıya karşı
 değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
@@ -69,7 +144,10 @@ bir sağlayıcının canlı ucunun bunları kabul ettiği bu pakette henüz
 go get github.com/Voxyfy/anadolupay-go
 ```
 
-Go 1.23 veya üstü gerekir.
+Go 1.23 veya üstü gerekir. Paket
+[pkg.go.dev'de yayında](https://pkg.go.dev/github.com/Voxyfy/anadolupay-go)
+ve dış bağımlılığı yoktur — `go.sum` dosyanıza bu paket dışında hiçbir
+satır eklemez.
 
 ## Kullanım
 
@@ -862,13 +940,114 @@ status := anadolupay.MapGarantiStatus("WAITINGPOSTAUTH") // pre_authorized
 Kendi sözlüğünüzle çalışmanız gerekirse `MapStatus` doğrudan
 kullanılabilir. Ayrıntı ve güncelleme akışı için `data/README.md`.
 
-## Diğer diller
+## Sık sorulan sorular
 
-- **[Voxyfy/anadolupay](https://github.com/Voxyfy/anadolupay)** — PHP
-  (Laravel) sürümü; protokol bilgisinin ilk çıkarıldığı yer.
-- **[Voxyfy/anadolupay-node](https://github.com/Voxyfy/anadolupay-node)**
-  — Node.js/TypeScript sürümü; bu paketin doğrudan esin kaynağı.
+**Hangi bankaları ve ödeme kuruluşlarını destekliyor?**
+25'ten fazla banka ve kuruluş, 19 sürücü altında. Tam eşleme için
+[Hangi banka hangi sürücüde](#hangi-banka-hangi-sürücüde) tablosuna
+bakın. Bir sanal POS altyapısını birden çok banka paylaştığı için sürücü
+sayısı banka sayısından azdır — örneğin `gateway/asseco` tek başına
+NestPay kullanan dokuz bankayı kapsar.
+
+**Gerçek ödeme almak için hazır mı?**
+Protokol seviyesinde evet, ölçülmüş olarak hayır. İmza şemaları, alan
+eşlemeleri ve akışlar PHP ve Node sürümleriyle birebir aynı ve birim
+testleriyle doğrulanmış durumda; ama bu paketteki testler taklit
+sunucuya karşı çalışıyor, bir sağlayıcının canlı ucuna karşı değil.
+Üretime almadan önce ilgili bankanın test ortamında kendiniz
+doğrulayın.
+
+**Bir framework gerekiyor mu?**
+Hayır. Kütüphane düz `net/http` ile çalışır; Gin, Echo, Fiber veya Chi
+ile kullanmak için ek bir adaptör yoktur çünkü gerekmiyor —
+`CreatePayment` bir yanıt döndürür, onu hangi yönlendiriciyle
+yazacağınız size kalır.
+
+**PHP ve Node sürümlerinden farkı ne?**
+Protokol bilgisi aynı, üç yerde bilinçli olarak ayrılıyor: yetenek
+tespiti `instanceof` yerine yapısal arayüzlerle yapılıyor (bkz.
+[Yetenekler](#yetenekler)), tutar ve para birimi tek bir değer tipinde
+birleşti (bkz. [Tutarlar](#tutarlar)) ve tüm geçit metotları
+`context.Context` alıyor.
+
+**3D Secure akışı nasıl işliyor?**
+Türk sanal POS'larında 3D adımı bir GET yönlendirmesi değil, bankanın
+geçidine yapılan HTML form POST'udur. Yanıtın `RequiresForm()` metodu
+bunu bildirir, `HTMLForm("")` kendini gönderen formu üretir. Bazı
+sağlayıcılar (Kuveyt Türk, Craftgate, iyzico) form alanları yerine hazır
+bir HTML sayfası döndürür; o durumda sayfa `HTMLContent` alanında gelir
+ve aynı metot onu döndürür. Bkz.
+[3D Secure formu](#3d-secure-formu).
+
+**Tutarları neden kuruş olarak veriyorum?**
+Çünkü bankaların tutar biçimleri birbirine benzemiyor: kimi kuruş
+(`19990`), kimi ondalık (`199.90`), kimi tam sayı (`199`) istiyor.
+`Money` tutarı tam sayı olarak taşır ve biçime çevirmeyi sürücüye
+bırakır — float aritmetiği ödeme yolunda hiç yapılmaz. Bkz.
+[Tutarlar](#tutarlar).
+
+**Sürücüler eşzamanlı kullanılabilir mi?**
+Evet. `Client` ve tüm geçitler eşzamanlı kullanıma uygundur; testler
+`-race` altında çalışır. Bir geçidi uygulama ömrü boyunca bir kez kurup
+paylaşmak beklenen kullanımdır.
+
+**Listede olmayan bir bankanın sanal POS'unu eklemek istiyorum.**
+Muhtemelen zaten var: Türkiye'deki sanal POS'ların büyük kısmı yukarıdaki
+altyapılardan birini kullanıyor ve mevcut bir sürücü farklı kimlik
+bilgileriyle çalışıyor. Gerçekten yeni bir protokolse
+[Sürücü yazmak](#sürücü-yazmak) bölümü başlangıç noktası.
+
+## Yol haritası
+
+1. **Her sürücüyü ilgili sağlayıcının gerçek test ortamına karşı
+   doğrulamak.** Şu anki tek gerçek eksik bu. Kimlik durumu:
+   iyzico, Tosla, Moka ve Tami'de var; Paycell'de dokümanda açık ama
+   denenmemiş; PayTR'de hiç yok.
+2. ISO-8859-1 kullanan iki BOA sürücüsünde (Kuveyt Türk, Vakıf Katılım)
+   kodlamanın gerçekten ISO-8859-9 olması gerekip gerekmediğini gerçek
+   terminale karşı ölçmek.
+3. Kuveyt Türk sorgu servisinin SOAP zarfını bankanın dokümanından
+   tamamlamak.
+4. PayTR'de istekle yanıt arasındaki tutar biçimi asimetrisini bir
+   sandbox ödemesiyle kesinleştirmek.
+
+## Geliştirme
+
+```bash
+go build ./...
+go vet ./...
+go test -race ./...
+go test -coverpkg=./... ./...
+```
+
+## İlgili projeler
+
+Aynı ödeme mimarisi üç dilde:
+
+- **[Voxyfy/anadolupay](https://github.com/Voxyfy/anadolupay)** — PHP /
+  Laravel sürümü. Protokol bilgisinin ilk çıkarıldığı ve gerçek banka
+  test ortamlarına karşı doğrulandığı yer; bankaların tam listesi ve
+  doğrulama durumu için oradaki README.
+- **[@voxyfy/anadolupay](https://github.com/Voxyfy/anadolupay-node)** —
+  Node.js / TypeScript sürümü ([npm'de](https://www.npmjs.com/package/@voxyfy/anadolupay));
+  bu paketin doğrudan esin kaynağı.
+- **[Voxyfy/anadolupay-data](https://github.com/Voxyfy/anadolupay-data)**
+  — üç paketin de paylaştığı para birimi tablosu ve sağlayıcı durum
+  sözlükleri.
+
+Kargo tarafındaki kardeş proje:
+**[Voxyfy/anadoluship](https://github.com/Voxyfy/anadoluship)** — MNG,
+UPS, Yurtiçi, Aras, PTT ve Sürat için tek arayüzlü kargo SDK'sı.
+
+## Katkı
+
+Sorun bildirimi ve düzeltme memnuniyetle karşılanır. En değerli katkı
+şu: bir sürücüyü gerçek bir banka test ortamına karşı çalıştırıp
+sonucu bildirmek. Kod göndermeden önce `go vet ./...` ve
+`go test -race ./...` temiz olmalı; testler taklit sunucuyla yazılır,
+imza beklentileri sabit dizgi olarak değil sunucu tarafında yeniden
+hesaplanarak doğrulanır.
 
 ## Lisans
 
-MIT. Bkz. [LICENSE.md](LICENSE.md).
+MIT. Bkz. [LICENSE](LICENSE).
