@@ -1,0 +1,74 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # go.mod'da bildirilen en düşük sürüm ile güncel sürüm birlikte
+        # denenir: geliştirme makinesi güncel sürümü kullandığı için
+        # 1.23'te derlenmeyen bir değişiklik yerelde sessizce geçer ve
+        # yalnızca tüketicide kırılır.
+        go-version: ['1.23', 'stable']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Go ${{ matrix.go-version }} kur
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go-version }}
+
+      - name: Derleme
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Biçim denetimi
+        run: |
+          hatali=$(gofmt -l .)
+          if [ -n "$hatali" ]; then
+            echo "gofmt uygulanmamış dosyalar:"
+            echo "$hatali"
+            exit 1
+          fi
+
+      - name: Testler (-race)
+        run: go test -race ./...
+
+  bagimlilik:
+    name: Sıfır bağımlılık
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # Sıfır dış bağımlılık README'de verilmiş bir taahhüt; bir sürücü
+      # eklerken kazara alınan tek bir bağımlılık bunu sessizce bozar.
+      #
+      # Denetim modül listesi üzerinden yapılır, paket listesi üzerinden
+      # değil: `go list -deps` standart kütüphanenin kendi içinde
+      # vendor'ladığı golang.org/x/... paketlerini de sayar ve onlar dış
+      # bağımlılık değildir.
+      - name: Dış bağımlılık olmadığını doğrula
+        run: |
+          moduller=$(go list -m all)
+          if [ "$moduller" != "github.com/Voxyfy/anadolupay-go" ]; then
+            echo "Dış bağımlılık bulundu:"
+            echo "$moduller"
+            exit 1
+          fi
+          echo "Dış bağımlılık yok."
+
+      - name: go.mod ve go.sum güncel mi
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod
