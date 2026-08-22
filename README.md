@@ -25,10 +25,14 @@ hata sözleşmesine oturtmak.
 | Moka | `gateway/moka` | Durum, iptal, ön provizyon, BIN, hareket dökümü, webhook onayı |
 | Tami | `gateway/tami` | Durum, iptal, ön provizyon |
 | Paycell | `gateway/paycell` | Durum, iptal, ön provizyon |
+| NestPay ailesi | `gateway/asseco` | Durum, iptal, ön provizyon, hareket dökümü, tekrarlayan ödeme |
 
-Sıradaki faz banka sanal POS'ları (NestPay/Asseco, Garanti, PosNet,
-PayFlex). Test ortamları büyük ölçüde kapalı olduğu için o sürücüler
-ölçülemeyen kod anlamına geliyor; bu yüzden sağlayıcılar önce geldi.
+`gateway/asseco` tek başına dokuz bankayı kapsıyor: Akbank, İş Bankası,
+Ziraat, Halkbank, QNB Finansbank, TEB, Şekerbank, Anadolubank ve ING
+aynı NestPay protokolünü kullanıyor. Banka adı yapılandırmada veriliyor.
+
+Kalan banka sürücüleri: Garanti, PosNet (Yapı Kredi), PayFlex, PayFor,
+InterPos, KuveytPos, Vakıf Katılım.
 
 **Testler taklit sunucuya karşı çalışıyor, gerçek sağlayıcıya karşı
 değil.** İmza şemaları, alan eşlemeleri ve akışlar PHP ve Node
@@ -268,6 +272,39 @@ Kart verisi ödeme ucuna hiç gitmez: önce ayrı bir uçta bir token'a
 İmza iki aşamalıdır ve **her iki aşamada da girdi büyük harfe
 çevrilir** — bu adım atlanırsa imza hiçbir zaman tutmaz, Paycell'in en
 sık düşülen tuzağı budur.
+
+### NestPay ailesi (Asseco / Payten)
+
+```go
+gateway, err := asseco.New(asseco.Config{
+	Bank:          "isbank",
+	ClientID:      os.Getenv("ISBANK_CLIENT_ID"),
+	Username:      os.Getenv("ISBANK_USERNAME"),
+	Password:      os.Getenv("ISBANK_PASSWORD"),
+	SecretKey:     os.Getenv("ISBANK_SECRET_KEY"),
+	PaymentAPIURL: "https://entegrasyon.asseco-see.com.tr/fim/api",
+	Gateway3DURL:  "https://entegrasyon.asseco-see.com.tr/fim/est3Dgate",
+	TestMode:      true,
+})
+```
+
+Türkiye'de en yaygın sanal POS altyapısı. `Bank` alanı yalnızca
+günlüklerde ve hata bağlamlarında görünür; protokol bankadan bankaya
+değişmiyor.
+
+Gövde **ISO-8859-9** ile kodlanır ve gerçek baytlarla gönderilir. Bu
+ayrıntı önemli: gövde dizgi olarak taşınıp ağ katmanında yeniden
+kodlanırsa tek baytlık "Ş" iki bayta dönüşür, tutar ve ad alanları
+imzaya girdiği için işlem reddedilir.
+
+`TestMode` isteklere `T` modunu yazar — işlem bankaya ulaşır ama
+finansal kayda geçmez.
+
+Durum sorgusunda bir tuzak var: NestPay durumu `Extra.ORDERSTATUS`
+alanında bildirir ve bu alan kurulumdan kuruluma iki farklı biçimde
+gelir. Birleşik biçimde (`ORD_ID:… TRANS_STAT:…`) tutarlar **kuruş**
+cinsindendir, düz gelen `ORIG_TRANS_AMT` ise ondalıktır. Sürücü ikisini
+biçime bakarak ayırıyor.
 
 ### Sahte geçit
 

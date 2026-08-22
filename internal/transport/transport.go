@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"github.com/Voxyfy/anadolupay-go"
+	"github.com/Voxyfy/anadolupay-go/internal/bankxml"
+	"github.com/Voxyfy/anadolupay-go/internal/charset"
 )
 
 // maxResponseBytes, okunacak yanıt gövdesinin üst sınırıdır. Sınırsız
@@ -54,6 +56,15 @@ type Client struct {
 	// Logger verilirse istek ve yanıt gövdeleri hassas veri
 	// temizlendikten sonra Debug seviyesinde kaydedilir.
 	Logger *slog.Logger
+
+	// Encoding, gövdelerin karakter kodlamasıdır ve yalnızca günlüğe
+	// yazarken kullanılır. Boş bırakılırsa UTF-8 kabul edilir.
+	//
+	// Ayrıca belirtilmesi gerekiyor çünkü ISO-8859-9 gövdeyi UTF-8
+	// varsayarak günlüğe yazmak Türkçe karakterleri okunamaz hâle
+	// getirir ve günlüğün varlık nedeni tam olarak o gövdeyi
+	// okuyabilmektir.
+	Encoding string
 }
 
 // PostJSON, JSON gövdeli bir istek gönderir ve yanıtı kayıt olarak
@@ -69,6 +80,60 @@ func (c *Client) PostJSON(
 	header http.Header,
 ) (map[string]any, error) {
 	return c.post(ctx, path, body, "application/json", header)
+}
+
+// PostXML, XML gövdeli bir istek gönderir ve yanıtı kayıt olarak çözer.
+//
+// Gövde hazır bayt dizisi olarak alınır: ISO-8859-9 isteyen bankalarda
+// gövdenin dizgi olarak taşınıp burada yeniden kodlanması Türkçe
+// karakterleri bozar.
+func (c *Client) PostXML(
+	ctx context.Context,
+	path string,
+	body []byte,
+	header http.Header,
+) (map[string]any, error) {
+	contentType := "application/xml"
+	if encoding := strings.TrimSpace(c.Encoding); encoding != "" {
+		contentType += "; charset=" + strings.ToLower(encoding)
+	}
+
+	status, raw, err := c.Send(ctx, path, body, contentType, header)
+	if err != nil {
+		return nil, err
+	}
+
+	if status < 200 || status > 299 {
+		return nil, anadolupay.UnexpectedStatus(c.Driver, path, status, c.logBody(raw), nil)
+	}
+
+	return bankxml.Decode(raw, c.Encoding)
+}
+
+// PostXMLField, XML'i tek bir form alanının içinde gönderir.
+//
+// PosNet ve InterPos gibi bankalar gövdeyi böyle bekler. Alan değeri
+// net/url ile değil bayt güvenli biçimde kodlanır; aksi hâlde Latin-5
+// baytları UTF-8'e çevrilip bozulur.
+func (c *Client) PostXMLField(
+	ctx context.Context,
+	path string,
+	field string,
+	document []byte,
+	header http.Header,
+) (map[string]any, error) {
+	body := []byte(field + "=" + bankxml.PercentEncodeBytes(document))
+
+	status, raw, err := c.Send(ctx, path, body, "application/x-www-form-urlencoded", header)
+	if err != nil {
+		return nil, err
+	}
+
+	if status < 200 || status > 299 {
+		return nil, anadolupay.UnexpectedStatus(c.Driver, path, status, c.logBody(raw), nil)
+	}
+
+	return bankxml.Decode(raw, c.Encoding)
 }
 
 // PostForm, form kodlu bir istek gönderir ve yanıtı kayıt olarak çözer.
@@ -107,7 +172,7 @@ func (c *Client) post(
 		return nil, err
 	}
 
-	scrubbed := anadolupay.ScrubBody(string(raw))
+	scrubbed := c.logBody(raw)
 
 	if status < 200 || status > 299 {
 		return nil, anadolupay.UnexpectedStatus(c.Driver, path, status, scrubbed, nil)
@@ -134,7 +199,7 @@ func (c *Client) Send(
 	c.debug("AnadoluPay isteği",
 		slog.String("driver", c.Driver),
 		slog.String("path", path),
-		slog.String("body", anadolupay.ScrubBody(string(body))),
+		slog.String("body", c.logBody(body)),
 	)
 
 	timeout := c.Timeout
@@ -196,7 +261,7 @@ func (c *Client) Send(
 		slog.String("path", path),
 		slog.Int("status", response.StatusCode),
 		slog.Duration("duration", time.Since(startedAt)),
-		slog.String("body", anadolupay.ScrubBody(string(raw))),
+		slog.String("body", c.logBody(raw)),
 	)
 
 	return response.StatusCode, raw, nil
@@ -227,6 +292,12 @@ func (c *Client) httpClient() *http.Client {
 	}
 
 	return http.DefaultClient
+}
+
+// logBody, gövdeyi günlüğe yazılabilir hâle getirir: kodlaması çözülür
+// ve hassas veri temizlenir.
+func (c *Client) logBody(body []byte) string {
+	return anadolupay.ScrubBody(charset.Decode(body, c.Encoding))
 }
 
 func (c *Client) debug(message string, attrs ...any) {

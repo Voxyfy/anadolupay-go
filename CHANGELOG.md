@@ -46,6 +46,35 @@ kurmak ve onu ağ çağrısı yapmayan bir sürücüyle uçtan uca kanıtlamak.
 - `gateway/paycell` — kart token ucu ile provizyon ucunun ayrılması, iki
   aşamalı büyük-harf imzası, üç adımlı 3D akışı, iade, iptal, provizyon
   kapama, durum.
+- `gateway/asseco` — NestPay ailesi (dokuz banka), ver3 imzası,
+  ISO-8859-9 kodlu XML, 3D Secure/Pay/Host modelleri, iade, iptal,
+  provizyon kapama, birleşik ORDERSTATUS çözümlemesi, hareket dökümü,
+  tekrarlayan ödeme.
+
+Banka sürücüleri için üç altyapı parçası eklendi: `internal/charset`
+(ISO-8859-9), `internal/bankxml` (XML kodlama/çözme, bayt güvenli
+yüzde kodlama) ve taşıma katmanına XML gövde desteği.
+
+### ISO-8859-9 neden elle yazıldı
+
+`golang.org/x/text/encoding/charmap` denendi ve geri alındı: güncel
+sürümleri `go.mod`'da Go 1.25 gerektiriyor ve bu kısıtlama bir
+kütüphaneden bütün tüketicilerine yayılıyor. Paketin sıfır bağımlılıklı
+olması da bilinçli bir karardı.
+
+Karşılığında ödenen bedel küçük çıktı: ISO-8859-9 tek baytlık bir
+kodlamadır ve ISO-8859-1'den yalnızca altı konumda ayrılır (Ğ ğ İ ı Ş ş).
+Tablonun doğruluğu `x/text`'e karşı 256 baytın tamamında
+karşılaştırılarak doğrulandı, sonra bağımlılık kaldırıldı.
+
+### XML'de istek ve yanıt asimetrik ele alınıyor
+
+İstekler tipli struct'lardan kodlanıyor, yanıtlar jenerik bir kayda
+çözülüyor. İstek tarafında eleman sırası önemli ve Go'da harita gezinme
+sırası rastgele; haritadan XML üretmek her çağrıda farklı sıralı bir
+gövde çıkarırdı. Yanıt tarafında ise şekil sabit değil — aynı uç hata
+durumunda bambaşka alanlar döndürüyor — ve tipli çözümleme veri
+kaybettirirdi.
 
 Ortak HTTP taşıma katmanı `internal/transport`, sürücülerin paylaştığı
 küçük yardımcılar (harf duyarsız alan okuma, rastgele değer üretimi,
