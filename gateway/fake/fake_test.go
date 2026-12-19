@@ -93,7 +93,7 @@ func TestIptal(t *testing.T) {
 	}
 }
 
-// İade ve iptal yalnızca ödenmiş bir işlem üzerinde yapılabilir; bir
+// İade ve iptal yalnızca ödenmiş bir işlem üzerinde yapılabilir. Bir
 // kez iade edilen işlem ikinci kez iade edilemez.
 func TestIadeYalnizcaOdenmisIslemde(t *testing.T) {
 	ctx := context.Background()
@@ -150,7 +150,7 @@ func TestBasarisizOdeme(t *testing.T) {
 	}
 }
 
-// Onaylayıcı, sipariş verisine göre karar verebilmeli: testlerin
+// Onaylayıcı, sipariş verisine göre karar verebilmeli. Testlerin
 // belirli bir siparişi başarısız kılma yolu budur.
 func TestOnaylayiciVeriyeBakar(t *testing.T) {
 	ctx := context.Background()
@@ -177,7 +177,7 @@ func TestOnaylayiciVeriyeBakar(t *testing.T) {
 	}
 }
 
-// Ön provizyonda para tahsil edilmez; durum bunu ayrı bildirmeli.
+// Ön provizyonda para tahsil edilmez. Durum bunu ayrı bildirmeli.
 func TestOnProvizyon(t *testing.T) {
 	ctx := context.Background()
 	gateway := fake.New()
@@ -268,7 +268,7 @@ func TestSiparisNumarasiUretilir(t *testing.T) {
 }
 
 // Yeteneklerin tip iddiasıyla yoklanması paketin sözleşmesinin
-// parçasıdır: sahte geçit durum sorgusu ve iptal sunar, ön provizyon
+// parçasıdır. Sahte geçit durum sorgusu ve iptal sunar, ön provizyon
 // sunmaz.
 func TestYetenekTespiti(t *testing.T) {
 	var gateway anadolupay.Gateway = fake.New()
@@ -290,7 +290,7 @@ func TestYetenekTespiti(t *testing.T) {
 	}
 }
 
-// Context iptali her metotta gözetilmeli: bir bankanın yanıt vermemesi
+// Context iptali her metotta gözetilmeli. Bir bankanın yanıt vermemesi
 // durumunda isteği kesmek çağıranın elinde olmalı.
 func TestContextIptali(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

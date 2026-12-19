@@ -12,13 +12,13 @@ import (
 // orderAlphabet, sipariş numarasının rastgele bölümünde kullanılan
 // karakter kümesidir.
 //
-// Küme bilinçli olarak A-Z0-9 ile sınırlıdır: bazı bankalar küçük harf
+// Küme bilinçli olarak A-Z0-9 ile sınırlıdır. Bazı bankalar küçük harf
 // ya da noktalama içeren sipariş numarasını reddeder, bir kısmı da
 // numarayı imzaya soktuğu için harf büyüklüğünü değiştirip hash'i bozar.
 const orderAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 // orderPrefixPattern, ön ekte kabul edilen karakterleri tanımlar. Tire
-// ve alt çizgi okunabilirlik için serbesttir; bunun dışındaki noktalama
+// ve alt çizgi okunabilirlik için serbesttir. Bunun dışındaki noktalama
 // bankalarda güvenilir biçimde geçmiyor.
 var orderPrefixPattern = regexp.MustCompile(`^[A-Za-z0-9_-]*$`)
 
@@ -26,7 +26,7 @@ const (
 	// minOrderRandomLength, rastgele bölümün en kısa uzunluğudur.
 	//
 	// Bunun altında çakışma olasılığı gerçek trafikte ihmal edilebilir
-	// değildir: 4 karakterde ~1.7 milyon olasılık vardır ve doğum günü
+	// değildir. 4 karakterde ~1.7 milyon olasılık vardır ve doğum günü
 	// paradoksu yüzünden birkaç bin siparişte çakışma beklenir hâle gelir.
 	minOrderRandomLength = 6
 
@@ -44,7 +44,7 @@ const (
 // OrderNumberOption, [MakeOrderNumber] davranışını değiştirir.
 //
 // Seçeneklerin fonksiyon olmasının nedeni "verilmedi" ile "boş verildi"
-// ayrımıdır: WithPrefix("") ön eki açıkça kaldırır ve ortam
+// ayrımıdır. WithPrefix("") ön eki açıkça kaldırır ve ortam
 // değişkenine düşmez, seçeneği hiç vermemek ise ortam değişkenini
 // okur. Bu ayrım bir yapı alanıyla (string) yapılamaz.
 type OrderNumberOption func(*orderNumberConfig)
@@ -60,7 +60,7 @@ func WithOrderPrefix(prefix string) OrderNumberOption {
 	return func(config *orderNumberConfig) { config.prefix = &prefix }
 }
 
-// WithOrderLength, rastgele bölümün karakter sayısını belirler; en az
+// WithOrderLength, rastgele bölümün karakter sayısını belirler. En az
 // 6 olmalıdır.
 func WithOrderLength(length int) OrderNumberOption {
 	return func(config *orderNumberConfig) { config.length = &length }
@@ -68,15 +68,15 @@ func WithOrderLength(length int) OrderNumberOption {
 
 // MakeOrderNumber, yeni bir sipariş numarası üretir (örn. "ODM-4KX9AB2Q7T").
 //
-// Sipariş numarası bankada kalıcı bir anahtardır: aynı numara ikinci
+// Sipariş numarası bankada kalıcı bir anahtardır. Aynı numara ikinci
 // kez gönderildiğinde banka işlemi reddeder ve numara iade/sorgulamada
 // da kullanıldığı için sonradan değiştirilemez. Bu yüzden numara
-// rastgele üretilir; sayaç tutmak kalıcı depolama ve kilit gerektirir,
+// rastgele üretilir. Sayaç tutmak kalıcı depolama ve kilit gerektirir,
 // çakışması da sessizce olur.
 //
 // Seçenek verilmezse ANADOLUPAY_ORDER_PREFIX ve ANADOLUPAY_ORDER_LENGTH
 // ortam değişkenlerine düşer. Paketin geri kalanı ortam değişkeni
-// okumaz; burada okunması .env ile ön ek tanımlamayı mümkün kılmak
+// okumaz. Burada okunması .env ile ön ek tanımlamayı mümkün kılmak
 // içindir ve değişken tanımlı değilse davranış değişmez (ön eksiz, 10
 // karakter).
 func MakeOrderNumber(options ...OrderNumberOption) (string, error) {
@@ -150,7 +150,7 @@ func envOrderLengthValue() (int, bool) {
 func randomOrderSuffix(length int) (string, error) {
 	// 256, alfabe uzunluğuna (36) tam bölünmediği için baytların en
 	// büyük dört değeri (252-255) atılır. Bu eleme olmadan alfabenin ilk
-	// dört karakteri diğerlerinden yaklaşık %1.6 daha sık çıkardı; küçük
+	// dört karakteri diğerlerinden yaklaşık %1.6 daha sık çıkardı. Küçük
 	// ama gereksiz bir sapma.
 	const limit = 256 - (256 % len(orderAlphabet))
 

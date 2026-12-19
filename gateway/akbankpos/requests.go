@@ -38,8 +38,8 @@ type transactionDetails struct {
 	Amount       string `json:"amount"`
 	CurrencyCode int    `json:"currencyCode"`
 
-	// MotoInd ve InstallCount yalnızca ödeme isteklerinde gönderilir;
-	// iade ve iptalde alanlar hiç yer almaz.
+	// MotoInd ve InstallCount yalnızca ödeme isteklerinde gönderilir.
+	// İade ve iptalde alanlar hiç yer almaz.
 	MotoInd      *int `json:"motoInd,omitempty"`
 	InstallCount *int `json:"installCount,omitempty"`
 }

@@ -15,7 +15,7 @@ const (
 	driverName = "moka"
 
 	// resultSuccess, isteğin Moka tarafında işlenebildiğini bildirir.
-	// Bu, bankanın ödemeyi onayladığı anlamına gelmez — onu IsSuccessful
+	// Bu, bankanın ödemeyi onayladığı anlamına gelmez. Onu IsSuccessful
 	// söyler.
 	resultSuccess = "Success"
 
@@ -57,8 +57,8 @@ func (g *Gateway) post(
 	}
 
 	// Moka isteği hiç işleyemediyse Data null gelir ve hata kodu dış
-	// zarfta durur. Bunu "banka reddetti" ile karıştırmamak gerekir:
-	// biri yapılandırma ya da istek hatası, öteki bir iş kuralı reddi.
+	// zarfta durur. Bunu "banka reddetti" ile karıştırmamak gerekir.
+	// Biri yapılandırma ya da istek hatası, öteki bir iş kuralı reddi.
 	if code := driver.Pick(response, "ResultCode"); code != "" && code != resultSuccess {
 		message := driver.Pick(response, "ResultMessage")
 		if message == "" {
@@ -78,12 +78,12 @@ func (g *Gateway) post(
 	return response, nil
 }
 
-// checkKey, Moka'nın her istekte beklediği kimlik anahtarıdır:
+// checkKey, Moka'nın her istekte beklediği kimlik anahtarıdır.
 //
 //	sha256hex(DealerCode + "MK" + Username + "PD" + Password)
 //
-// Bu anahtar isteğe göre değişmez; sabittir. Yani bir istek imzası
-// değil, bir kimlik doğrulama parolasıdır ve gövdeyi korumaz — gövdenin
+// Bu anahtar isteğe göre değişmez. Sabittir. Yani bir istek imzası
+// değil, bir kimlik doğrulama parolasıdır ve gövdeyi korumaz. Gövdenin
 // yolda değiştirilmesine karşı koruma TLS'ten gelir.
 func (g *Gateway) checkKey() string {
 	sum := sha256.Sum256([]byte(g.dealerCode + "MK" + g.username + "PD" + g.password))
@@ -93,10 +93,10 @@ func (g *Gateway) checkKey() string {
 
 // resultHash, dönüş sonucunu okumak için kullanılan hash'i üretir.
 //
-// Moka ödemenin başarılı olup olmadığını ayrı bir alanda bildirmez:
+// Moka ödemenin başarılı olup olmadığını ayrı bir alanda bildirmez.
 // CodeForHash değerinin sonuna T (başarılı) veya F (başarısız) eklenip
 // sha256'sı alınır ve sonuç hashValue olarak gönderilir. Dönüşteki
-// resultCode başarılı işlemlerde boş gelir; sonucu okumanın tek yolu
+// resultCode başarılı işlemlerde boş gelir. Sonucu okumanın tek yolu
 // bu hash'tir.
 //
 // Doküman kodun büyük harfli olmasını şart koşar.

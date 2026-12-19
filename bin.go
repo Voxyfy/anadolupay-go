@@ -21,11 +21,11 @@ type BinResponse struct {
 	// Brand, kart markasıdır (visa, mastercard, troy, amex).
 	Brand string
 
-	// Type, kart tipidir; bkz. [CardTypeCredit] ve diğerleri.
+	// Type, kart tipidir. Bkz. [CardTypeCredit] ve diğerleri.
 	Type string
 
 	// Commercial, kartın ticari (kurumsal) olup olmadığını bildirir.
-	// nil, sağlayıcının bu bilgiyi vermediği anlamına gelir — ticari
+	// nil, sağlayıcının bu bilgiyi vermediği anlamına gelir. Ticari
 	// olmadığı anlamına gelmez.
 	Commercial *bool
 

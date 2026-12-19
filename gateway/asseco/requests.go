@@ -5,12 +5,12 @@ import "encoding/xml"
 // NestPay istek gövdeleri.
 //
 // Her işlem türü için ayrı bir struct tanımlanmasının nedeni, boş alanın
-// iki farklı anlamı olması: bazı isteklerde alan hiç gönderilmez, bazı
+// iki farklı anlamı olması. Bazı isteklerde alan hiç gönderilmez, bazı
 // isteklerde boş olarak gönderilir. Tek bir struct ile omitempty
-// kullanmak bu ayrımı ifade edemez — sağlayıcı boş beklerken alanı
+// kullanmak bu ayrımı ifade edemez. Sağlayıcı boş beklerken alanı
 // tamamen düşürürdü.
 //
-// Alan sırası struct sırasıdır; haritadan üretilen bir gövde Go'da her
+// Alan sırası struct sırasıdır. Haritadan üretilen bir gövde Go'da her
 // çağrıda farklı sıralanırdı.
 
 // authRequest, 3D'siz satış ve ön provizyon isteğidir.
@@ -53,8 +53,8 @@ type provisionRequest struct {
 
 // reversalRequest, iade (Credit) ve iptal (Void) isteğidir.
 //
-// Total alanı işaretçidir: tutar verilmezse banka tam iade uygular ve
-// alanın hiç gönderilmemesi gerekir; boş gönderilmesi değil.
+// Total alanı işaretçidir. Tutar verilmezse banka tam iade uygular ve
+// alanın hiç gönderilmemesi gerekir. Boş gönderilmesi değil.
 type reversalRequest struct {
 	XMLName  xml.Name `xml:"CC5Request"`
 	Name     string   `xml:"Name"`

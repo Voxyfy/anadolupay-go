@@ -6,15 +6,15 @@ import (
 	"time"
 )
 
-// Hata türleri. Çağıran taraf hata sınıfını errors.Is ile yoklar:
+// Hata türleri. Çağıran taraf hata sınıfını errors.Is ile yoklar.
 //
 //	if errors.Is(err, anadolupay.ErrInvalidSignature) { ... }
 //
-// Bu değerler yalnızca sınıflandırma içindir; taşıdıkları bağlamı
+// Bu değerler yalnızca sınıflandırma içindir. Taşıdıkları bağlamı
 // okumak için errors.As ile [Error] veya [TransportError] alınır.
 var (
 	// ErrPaymentFailed, sağlayıcının isteği alıp reddettiğini bildirir.
-	// Sonuç kesindir: para çekilmemiştir.
+	// Sonuç kesindir. Para çekilmemiştir.
 	ErrPaymentFailed = errors.New("ödeme işlemi başarısız")
 
 	// ErrDriverNotFound, istenen sürücünün kayıtlı olmadığını bildirir.
@@ -47,7 +47,7 @@ var (
 )
 
 // Hata tiplerinin error arayüzünü karşıladığı derleme zamanında
-// denetlenir. Gömme kullanıldığında bu kolayca bozulabilir: gömülen bir
+// denetlenir. Gömme kullanıldığında bu kolayca bozulabilir. Gömülen bir
 // *Error alanının adı "Error" olur ve tipin Error() metodunu gölgeler.
 var (
 	_ error = (*Error)(nil)
@@ -55,12 +55,12 @@ var (
 )
 
 // Error, paketin taşıdığı hata tipidir. Mesajın yanında hata ayıklama
-// için yapılandırılmış bağlam taşır; bu bağlam loglanmadan önce
+// için yapılandırılmış bağlam taşır. Bu bağlam loglanmadan önce
 // [Scrub] ile temizlenmelidir çünkü içinde sipariş/kart alanları
 // bulunabilir.
 type Error struct {
 	// kind, hatanın sınıfıdır (yukarıdaki sentinel değerlerden biri).
-	// Dışa kapalıdır: sınıf errors.Is ile sorgulanır, elle
+	// Dışa kapalıdır. Sınıf errors.Is ile sorgulanır, elle
 	// değiştirilmemesi gerekir.
 	kind error
 
@@ -82,11 +82,11 @@ func (e *Error) Error() string {
 func (e *Error) Unwrap() error { return e.Err }
 
 // Is, hatanın sınıf karşılaştırmasını sağlar. Unwrap zinciri sarılan
-// alt hataya ayrıca bakar; bu metot yalnızca sınıfı eşler.
+// alt hataya ayrıca bakar. Bu metot yalnızca sınıfı eşler.
 func (e *Error) Is(target error) bool { return target == e.kind }
 
 // Kind, hatanın sınıfını döndürür. Karşılaştırma için errors.Is
-// tercih edilmelidir; bu metot günlükleme ve ölçüm etiketleri içindir.
+// tercih edilmelidir. Bu metot günlükleme ve ölçüm etiketleri içindir.
 func (e *Error) Kind() error { return e.kind }
 
 // PaymentFailedError, sağlayıcının isteği reddettiği durumlar için
@@ -100,7 +100,7 @@ func PaymentFailedError(message string, context map[string]any) *Error {
 }
 
 // DriverNotFoundError, kayıtlı olmayan bir sürücü istendiğinde hata
-// üretir. Kullanılabilir sürücüleri bağlama yazar; yapılandırma
+// üretir. Kullanılabilir sürücüleri bağlama yazar. Yapılandırma
 // hatalarının en sık nedeni sürücü adının yanlış yazılmasıdır.
 func DriverNotFoundError(driver string, available []string) *Error {
 	return &Error{
@@ -146,15 +146,15 @@ func UnsupportedOperationError(operation, driver string) *Error {
 // TransportError, taşıma katmanı hatasıdır ve bankanın iş kuralı
 // reddinden ayrı tutulur.
 //
-// Ayrımın nedeni kurtarma davranışıdır: [ErrPaymentFailed] kesindir —
-// banka isteği aldı ve reddetti, tekrar denemek güvenlidir. TransportError
-// ise çoğu zaman belirsizdir: isteğin bankaya ulaşıp ulaşmadığı,
+// Ayrımın nedeni kurtarma davranışıdır. [ErrPaymentFailed] kesindir.
+// Banka isteği aldı ve reddetti, tekrar denemek güvenlidir. TransportError
+// ise çoğu zaman belirsizdir. İsteğin bankaya ulaşıp ulaşmadığı,
 // ulaştıysa işlenip işlenmediği bilinmez. Bu belirsizlikte isteği
-// yeniden göndermek çift çekim üretebilir; doğru davranış durum
+// yeniden göndermek çift çekim üretebilir. Doğru davranış durum
 // sorgusuyla (bkz. [StatusQuerier]) teyit etmektir.
 //
-// Alanlar [Error] ile aynı biçimde tekrar edilir, gömme kullanılmaz:
-// gömülen bir *Error alanının adı "Error" olur ve tipin Error()
+// Alanlar [Error] ile aynı biçimde tekrar edilir, gömme kullanılmaz.
+// Gömülen bir *Error alanının adı "Error" olur ve tipin Error()
 // metodunu gölgeleyerek error arayüzünü karşılamamasına yol açar.
 type TransportError struct {
 	kind error
@@ -186,7 +186,7 @@ func (e *TransportError) Error() string {
 func (e *TransportError) Unwrap() error { return e.Err }
 
 // Is, taşıma hatalarının hem kendi sınıflarına hem ortak [ErrTransport]
-// sınıfına uymasını sağlar; böylece çağıran taraf ayrıntıya inmeden
+// sınıfına uymasını sağlar. Böylece çağıran taraf ayrıntıya inmeden
 // "banka ile konuşulamadı" durumunu tek koşulla yakalayabilir.
 func (e *TransportError) Is(target error) bool {
 	return target == ErrTransport || target == e.kind
@@ -195,8 +195,8 @@ func (e *TransportError) Is(target error) bool {
 // Kind, hatanın sınıfını döndürür.
 func (e *TransportError) Kind() error { return e.kind }
 
-// ConnectionFailed, bağlantının hiç kurulamadığı durumlar içindir:
-// istek bankaya ulaşmadığı için yeniden denemek güvenlidir.
+// ConnectionFailed, bağlantının hiç kurulamadığı durumlar içindir.
+// İstek bankaya ulaşmadığı için yeniden denemek güvenlidir.
 func ConnectionFailed(bank, url string, context map[string]any, cause error) *TransportError {
 	return &TransportError{
 		kind:    ErrGatewayUnreachable,
@@ -211,7 +211,7 @@ func ConnectionFailed(bank, url string, context map[string]any, cause error) *Tr
 }
 
 // TimedOut, isteğin zaman aşımına uğradığı durumlar içindir. Bu, çift
-// çekim riskinin en yüksek olduğu hâldir: banka isteği almış ve
+// çekim riskinin en yüksek olduğu hâldir. Banka isteği almış ve
 // işlemiş olabilir.
 func TimedOut(bank, url string, timeout time.Duration, context map[string]any, cause error) *TransportError {
 	return &TransportError{
@@ -246,7 +246,7 @@ func UnexpectedStatus(bank, url string, status int, body string, context map[str
 }
 
 // UnreadableBody, yanıt gövdesinin çözümlenemediği durumlar içindir.
-// Banka isteği işlemiş olabilir; sonuç belirsizdir.
+// Banka isteği işlemiş olabilir. Sonuç belirsizdir.
 func UnreadableBody(bank, url, body string, context map[string]any) *TransportError {
 	return &TransportError{
 		kind:    ErrGatewayHTTP,
@@ -266,7 +266,7 @@ func UnreadableBody(bank, url, body string, context map[string]any) *TransportEr
 const maxLoggedBodyLength = 2000
 
 // withContext, çağırandan gelen bağlamı paketin eklediği alanlarla
-// birleştirir. Paketin alanları sonra yazılır: çağıran taraf "bank"
+// birleştirir. Paketin alanları sonra yazılır. Çağıran taraf "bank"
 // gibi bir anahtarı yanlışlıkla ezmesin.
 func withContext(base, extra map[string]any) map[string]any {
 	merged := make(map[string]any, len(base)+len(extra))

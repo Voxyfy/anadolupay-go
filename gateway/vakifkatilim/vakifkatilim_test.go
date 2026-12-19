@@ -572,7 +572,7 @@ func TestAltUyeIsyeri(t *testing.T) {
 	}
 }
 
-// ISO-8859-1 Türkçe harfleri taşımıyor; mevcut davranış sabitleniyor.
+// ISO-8859-1 Türkçe harfleri taşımıyor. Mevcut davranış sabitleniyor.
 func TestLatin1TurkceHarfleriTasiyamaz(t *testing.T) {
 	gateway, captured := stub(t, func(path string, request map[string]any) string {
 		return "<html/>"

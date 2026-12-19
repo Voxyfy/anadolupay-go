@@ -4,13 +4,13 @@ import "encoding/xml"
 
 // Garanti istek gövdeleri (GVPSRequest).
 //
-// İstek sarmalayıcısı generic: Mode, Version, Terminal, Customer, Order
+// İstek sarmalayıcısı generic. Mode, Version, Terminal, Customer, Order
 // her işlemde aynı, değişen yalnızca Transaction düğümü. İşlem başına
 // ayrı bir sarmalayıcı tanımlamak yerine tip parametresi kullanmak altı
 // neredeyse aynı struct'ı ortadan kaldırıyor.
 //
 // Transaction düğümünün işlem başına ayrı tanımlanmasının nedeni, boş
-// alanın iki anlamı olması: satış isteğinde InstallmentCnt boş olarak
+// alanın iki anlamı olması. Satış isteğinde InstallmentCnt boş olarak
 // gönderilir, BIN sorgusunda hiç gönderilmez. Tek bir struct ile
 // omitempty bu ayrımı ifade edemez.
 type request[T any] struct {
@@ -25,7 +25,7 @@ type request[T any] struct {
 
 	Recurring *recurring `xml:"Recurring,omitempty"`
 
-	// SubMerchantID, bayi kodunun kök düğüme yazıldığı yerleşimdir; bkz.
+	// SubMerchantID, bayi kodunun kök düğüme yazıldığı yerleşimdir. Bkz.
 	// [SubMerchantPlacement].
 	SubMerchantID string `xml:"SubMerchantID,omitempty"`
 }
@@ -121,7 +121,7 @@ type binTransaction struct {
 }
 
 type binInq struct {
-	// Group ve CardType için A: tüm gruplar, tüm kart tipleri.
+	// Group ve CardType için A tüm gruplar, tüm kart tipleri.
 	Group    string `xml:"Group"`
 	CardType string `xml:"CardType"`
 	BINNum   string `xml:"BINNum"`
@@ -133,7 +133,7 @@ type recurring struct {
 	FrequencyType     string `xml:"FrequencyType"`
 	FrequencyInterval string `xml:"FrequencyInterval"`
 
-	// Type için R: sabit tutarlı, G: değişken tutarlı.
+	// Type için R sabit tutarlı, G değişken tutarlı.
 	Type      string `xml:"Type"`
 	StartDate string `xml:"StartDate"`
 }
@@ -190,7 +190,7 @@ func (f formFields) asMap(hash, subMerchantID string) map[string]string {
 
 	// 3D_PAY modelinde provizyonu banka form gönderiminden tamamladığı
 	// için bayi kodu formda da gerekiyor. İmzadan sonra eklenmesi
-	// güvenli: imza sabit bir alan listesi üzerinden hesaplanıyor.
+	// güvenli. İmza sabit bir alan listesi üzerinden hesaplanıyor.
 	if subMerchantID != "" {
 		fields["submerchantid"] = subMerchantID
 	}

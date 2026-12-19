@@ -41,7 +41,7 @@ func TestRecurringPlanFrequencyCode(t *testing.T) {
 }
 
 // Desteklenmeyen bir frekansı en yakınına yuvarlamak müşteriden yanlış
-// sıklıkta para çekilmesine yol açar; hata dönmesi gerekir.
+// sıklıkta para çekilmesine yol açar. Hata dönmesi gerekir.
 func TestRecurringPlanDesteklenmeyenFrekans(t *testing.T) {
 	plan := RecurringPlan{Interval: 1, Frequency: FrequencyDay, PaymentCount: 30}
 
@@ -50,7 +50,7 @@ func TestRecurringPlanDesteklenmeyenFrekans(t *testing.T) {
 	}
 }
 
-// Dışa verilen dilim kopya olmalı: çağıranın değişikliği paketin iç
+// Dışa verilen dilim kopya olmalı. Çağıranın değişikliği paketin iç
 // durumunu bozmamalı.
 func TestRecurringFrequenciesKopyaDoner(t *testing.T) {
 	first := RecurringFrequencies()

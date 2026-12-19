@@ -2,15 +2,15 @@ package anadolupay
 
 import "context"
 
-// Gateway, tüm ödeme sürücülerinin uyduğu temel sözleşmedir: satış,
+// Gateway, tüm ödeme sürücülerinin uyduğu temel sözleşmedir. Satış,
 // doğrulama, iade.
 //
 // Her sürücü bu üç metodu uygular. Bunların ötesindeki yetenekler
 // (iptal, durum sorgusu, ön provizyon, taksit, BIN) ayrı arayüzlerle
-// bildirilir ve çağıran taraf tip iddiasıyla yoklar; bkz. [StatusQuerier].
+// bildirilir ve çağıran taraf tip iddiasıyla yoklar. Bkz. [StatusQuerier].
 //
 // Tüm metotlar ilk parametre olarak context alır. Ödeme yolunda bu
-// ihmal edilebilir bir ayrıntı değil: bir bankanın yanıt vermemesi
+// ihmal edilebilir bir ayrıntı değil. Bir bankanın yanıt vermemesi
 // durumunda isteği süresiz beklemek yerine kesmek ve ardından durum
 // sorgusuyla teyit etmek doğru davranıştır.
 type Gateway interface {
@@ -22,7 +22,7 @@ type Gateway interface {
 	// [CreatePaymentData.WithDefaults] çağırır.
 	CreatePayment(ctx context.Context, data CreatePaymentData) (PaymentResponse, error)
 
-	// Verify, sağlayıcıdan gelen geri dönüş verisini doğrular: imza
+	// Verify, sağlayıcıdan gelen geri dönüş verisini doğrular. İmza
 	// kontrolü ve işlem durumunun tespiti.
 	Verify(ctx context.Context, data VerifyPaymentData) (VerificationResponse, error)
 
@@ -32,9 +32,9 @@ type Gateway interface {
 
 // Canceller, işlem iptalini destekleyen sürücüleri işaretler.
 //
-// İptal ile iade farklı işlemlerdir: iptal yalnızca gün sonu
+// İptal ile iade farklı işlemlerdir. İptal yalnızca gün sonu
 // kapanmadan önce yapılabilir, işlemi hiç olmamış gibi siler ve
-// genellikle komisyon alınmaz. Her sağlayıcı sunmaz — PayTR örneğin
+// genellikle komisyon alınmaz. Her sağlayıcı sunmaz. PayTR örneğin
 // yalnızca iade destekler.
 type Canceller interface {
 	Cancel(ctx context.Context, data RefundPaymentData) (RefundResponse, error)
@@ -43,7 +43,7 @@ type Canceller interface {
 // StatusQuerier, sipariş durumu sorgusunu destekleyen sürücüleri
 // işaretler.
 //
-// Ödeme akışının en kritik kurtarma yolu budur: bir istek zaman
+// Ödeme akışının en kritik kurtarma yolu budur. Bir istek zaman
 // aşımına uğradığında paranın çekilip çekilmediğini öğrenmenin tek
 // yolu bankaya sormaktır.
 type StatusQuerier interface {
@@ -54,9 +54,9 @@ type StatusQuerier interface {
 
 // PreAuthorizer, ön provizyonu destekleyen sürücüleri işaretler.
 //
-// Ön provizyon karttaki tutarı bloke eder ama tahsil etmez; nihai
+// Ön provizyon karttaki tutarı bloke eder ama tahsil etmez. Nihai
 // tutar belli olduğunda Capture ile tahsilat yapılır. Bloke süresiz
-// değildir — bankaya göre tipik olarak 1-30 gün içinde kapatılmazsa
+// değildir. Bankaya göre tipik olarak 1-30 gün içinde kapatılmazsa
 // kendiliğinden düşer.
 type PreAuthorizer interface {
 	PreAuthorize(ctx context.Context, data CreatePaymentData) (PaymentResponse, error)
@@ -70,7 +70,7 @@ type BinQuerier interface {
 }
 
 // InstallmentQuerier, taksit seçeneği sorgusunu destekleyen sürücüleri
-// işaretler. bin boş bırakılabilir; verildiğinde sağlayıcı karta özel
+// işaretler. bin boş bırakılabilir. Verildiğinde sağlayıcı karta özel
 // oranları döndürür.
 type InstallmentQuerier interface {
 	InstallmentOptions(ctx context.Context, amount Money, bin string) ([]InstallmentOption, error)
@@ -79,7 +79,7 @@ type InstallmentQuerier interface {
 // OrderHistoryQuerier, sipariş hareket dökümünü destekleyen sürücüleri
 // işaretler.
 //
-// Durum sorgusu siparişin güncel hâlini verir; hareket dökümü o
+// Durum sorgusu siparişin güncel hâlini verir. Hareket dökümü o
 // sipariş üzerindeki tüm işlemleri (satış, iptal, kısmi iade,
 // provizyon kapama) sırasıyla listeler. Mutabakat incelemelerinde
 // asıl ihtiyaç budur.
@@ -89,7 +89,7 @@ type OrderHistoryQuerier interface {
 
 // RecurringPayer, tekrarlayan ödemeyi destekleyen sürücüleri
 // işaretler. Plan [CreatePaymentData.Metadata] içinde "recurring"
-// anahtarıyla geçirilir; bu arayüz yalnızca yeteneği bildirir.
+// anahtarıyla geçirilir. Bu arayüz yalnızca yeteneği bildirir.
 type RecurringPayer interface {
 	SupportedRecurringFrequencies() []RecurringFrequency
 }
@@ -98,7 +98,7 @@ type RecurringPayer interface {
 // gövdesiyle bildirmesi gereken sürücüleri işaretler.
 //
 // Bazı sağlayıcılar bildirimi yalnızca beklediği gövdeyi görünce
-// kapatır: PayTR düz metin "OK" bekler ve JSON dönerse bildirimi
+// kapatır. PayTR düz metin "OK" bekler ve JSON dönerse bildirimi
 // saatlerce yeniden dener.
 type WebhookAcknowledger interface {
 	WebhookAcknowledgement(handled bool) string

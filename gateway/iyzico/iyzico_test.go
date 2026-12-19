@@ -168,7 +168,7 @@ func TestIYZWSv2ImzasiGonderilenGovdeyleHesaplanir(t *testing.T) {
 	}
 }
 
-// Her istek tekrar etmeyen bir anahtar taşımalı: iyzico aynı anahtarla
+// Her istek tekrar etmeyen bir anahtar taşımalı. iyzico aynı anahtarla
 // gelen ikinci isteği yeniden oynatma sayar.
 func TestRastgeleAnahtarTekrarEtmez(t *testing.T) {
 	seen := make(map[string]bool)
@@ -203,7 +203,7 @@ func TestUriPathQueryStringiDislar(t *testing.T) {
 }
 
 // Gövde kodlanırken HTML kaçışı uygulanmamalı ve sonuna satır sonu
-// eklenmemeli: ikisi de imzaya girer.
+// eklenmemeli. İkisi de imzaya girer.
 func TestGovdeKodlamasi(t *testing.T) {
 	body, err := encodeBody(map[string]any{"address": "Kadıköy & Üsküdar"})
 	if err != nil {
@@ -213,7 +213,7 @@ func TestGovdeKodlamasi(t *testing.T) {
 	text := string(body)
 
 	// encoding/json varsayılan olarak '&' karakterini \u0026 biçiminde
-	// yazar; kaçış kapatılmadan gövde gereksiz yere farklılaşır.
+	// yazar. Kaçış kapatılmadan gövde gereksiz yere farklılaşır.
 	if strings.Contains(text, `\u0026`) {
 		t.Errorf("HTML kaçışı uygulanmış: %s", text)
 	}
@@ -277,7 +277,7 @@ func TestCreatePayment(t *testing.T) {
 		t.Fatalf("gövde çözümlenemedi: %v", err)
 	}
 
-	// Tutar doğal biçimde gider: 19990 kuruş => "199.9".
+	// Tutar doğal biçimde gider. 19990 kuruş => "199.9".
 	if sent["price"] != "199.9" || sent["paidPrice"] != "199.9" {
 		t.Errorf("tutar biçimi yanlış: price=%v paidPrice=%v", sent["price"], sent["paidPrice"])
 	}
@@ -385,7 +385,7 @@ func TestCreatePaymentSaglayiciReddi(t *testing.T) {
 		t.Errorf("hata sınıfı ErrPaymentFailed olmalı: %v", err)
 	}
 
-	// Bankanın mesajı kaybolmamalı; entegrasyon hatalarını ayıklamanın
+	// Bankanın mesajı kaybolmamalı. Entegrasyon hatalarını ayıklamanın
 	// tek yolu bu.
 	if !strings.Contains(err.Error(), "Kart numarası geçersiz") {
 		t.Errorf("sağlayıcının mesajı iletilmedi: %v", err)
@@ -397,7 +397,7 @@ func TestCreatePaymentSaglayiciReddi(t *testing.T) {
 	}
 }
 
-// İmza eşleşmezse yanıt kabul edilmemeli: bu bir ödeme reddi değil,
+// İmza eşleşmezse yanıt kabul edilmemeli. Bu bir ödeme reddi değil,
 // olası sahtecilik girişimidir.
 func TestCreatePaymentImzaUyusmazligi(t *testing.T) {
 	gateway, _ := stub(t, func(path, body string) (int, map[string]any) {
@@ -467,8 +467,8 @@ func TestVerifyCallbackBasarili(t *testing.T) {
 	}
 }
 
-// mdStatus 1 dışındaki değerler doğrulamanın geçmediğini gösterir;
-// provizyon isteği hiç atılmamalı.
+// mdStatus 1 dışındaki değerler doğrulamanın geçmediğini gösterir.
+// Provizyon isteği hiç atılmamalı.
 func TestVerifyCallbackMdStatusBasarisiz(t *testing.T) {
 	for _, mdStatus := range []string{"0", "2", "3", "4", "7", ""} {
 		gateway, captured := stub(t, func(path, body string) (int, map[string]any) {
@@ -512,7 +512,7 @@ func TestVerifyCallbackImzaUyusmazligi(t *testing.T) {
 	}
 }
 
-// Doğrulamanın geçmesi paranın çekildiği anlamına gelmez: provizyon
+// Doğrulamanın geçmesi paranın çekildiği anlamına gelmez. Provizyon
 // ayrıca reddedilebilir.
 func TestVerifyCallbackProvizyonReddi(t *testing.T) {
 	gateway, _ := stub(t, func(path, body string) (int, map[string]any) {
@@ -611,7 +611,7 @@ func TestVerifyWebhookImzaBasligiEksik(t *testing.T) {
 	}
 }
 
-// Başlıklar http.Header olarak da geçirilebilmeli: çağıran taraf
+// Başlıklar http.Header olarak da geçirilebilmeli. Çağıran taraf
 // isteğin başlıklarını olduğu gibi vermek isteyecektir.
 func TestVerifyWebhookCokDegerliBaslik(t *testing.T) {
 	gateway, _ := stub(t, func(path, body string) (int, map[string]any) {
@@ -905,11 +905,11 @@ func TestInstallmentOptions(t *testing.T) {
 	}
 }
 
-// Zaman aşımında sonuç belirsizdir: yeniden denemek çift çekim
+// Zaman aşımında sonuç belirsizdir. Yeniden denemek çift çekim
 // üretebilir, doğru davranış durum sorgusudur.
 func TestZamanAsimi(t *testing.T) {
-	// İstemci zaman aşımına uğradıktan sonra işleyici de dönmeli:
-	// yalnızca istek context'ini beklemek, bağlantı kapanışının sunucuya
+	// İstemci zaman aşımına uğradıktan sonra işleyici de dönmeli.
+	// Yalnızca istek context'ini beklemek, bağlantı kapanışının sunucuya
 	// yansımadığı durumlarda server.Close() çağrısını süresiz bloke eder.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -1001,7 +1001,7 @@ func TestContextIptali(t *testing.T) {
 	}
 }
 
-// İmza doğrulaması kapatıldığında yanıt imzasız kabul edilmeli; bu
+// İmza doğrulaması kapatıldığında yanıt imzasız kabul edilmeli. Bu
 // yalnızca imzayı taklit edemeyen test kurulumları için.
 func TestImzaDogrulamasiKapatilabilir(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

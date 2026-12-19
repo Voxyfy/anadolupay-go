@@ -233,7 +233,7 @@ func TestUcBoyutluHostKartIstemez(t *testing.T) {
 
 	fields := response.FormFields
 
-	// UseOOS=1: kart bilgileri bankanın ortak ödeme sayfasında toplanır.
+	// UseOOS=1 kart bilgileri bankanın ortak ödeme sayfasında toplanır.
 	if fields["UseOOS"] != "1" {
 		t.Fatalf("UseOOS 1 olmalı, gelen: %s", fields["UseOOS"])
 	}
@@ -391,7 +391,7 @@ func TestGuvenliOlmayanOdeme(t *testing.T) {
 		t.Fatalf("kart bilgisi yanlış: %v", card)
 	}
 
-	// MAC'e giren alanların bir kısmı iç bloktadır; adı nerede geçiyorsa
+	// MAC'e giren alanların bir kısmı iç bloktadır. Adı nerede geçiyorsa
 	// oradan okunur.
 	expected := mac(testMerchant + testTerminal + "4355084355084358" + "000" + "3012" + "19990" + testSecretKey)
 	if body["MAC"] != expected {
@@ -962,7 +962,7 @@ func TestOnProvizyonKapamaReferansKoduyla(t *testing.T) {
 		t.Fatalf("referans kodu kullanılmalı: %v", body)
 	}
 
-	// Tutar verilmediğinde sıfır gider; banka bloke tutarının tamamını
+	// Tutar verilmediğinde sıfır gider. Banka bloke tutarının tamamını
 	// kapatır.
 	if body["Amount"] != float64(0) {
 		t.Fatalf("tutar sıfır gitmeli, gelen: %v", body["Amount"])
@@ -1029,7 +1029,7 @@ func TestDurumSorgusu(t *testing.T) {
 func TestDurumSorgusuSonKaydiAlir(t *testing.T) {
 	gateway, _ := stub(t, func(string, map[string]any) map[string]any {
 		return serviceResponse(successCode, "", map[string]any{
-			// Birden çok işlemde banka dizi döndürüyor; siparişin güncel
+			// Birden çok işlemde banka dizi döndürüyor. Siparişin güncel
 			// durumunu belirleyen son kayıttır.
 			"TransactionData": []any{
 				map[string]any{"TransactionType": "Sale", "Amount": "19990"},
@@ -1060,7 +1060,7 @@ func TestDurumSorgusuBozukKayit(t *testing.T) {
 		t.Fatalf("sorgu başarısız: %v", err)
 	}
 
-	// Kayıt okunamadığında işlem tipi bilinmez; banka onay verdiği için
+	// Kayıt okunamadığında işlem tipi bilinmez. Banka onay verdiği için
 	// varsayılan ödendi olur ama tutar boş kalır.
 	if !response.Found || response.Amount != nil {
 		t.Fatalf("beklenmeyen yanıt: %+v", response)
@@ -1106,8 +1106,8 @@ func TestDurumSorgusuOdemeModeliVerilebilir(t *testing.T) {
 }
 
 func TestIcIceAlanBulunamazsaBosGecer(t *testing.T) {
-	// MACParams'ta bildirilen ad istekte yoksa boş dizgi olarak geçer;
-	// hesabı bozmadan devam etmek bankanın davranışıdır.
+	// MACParams'ta bildirilen ad istekte yoksa boş dizgi olarak geçer.
+	// Hesabı bozmadan devam etmek bankanın davranışıdır.
 	request := map[string]any{
 		"MerchantNo": testMerchant,
 		"Nested":     map[string]any{"Inner": "deger"},

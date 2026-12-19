@@ -3,7 +3,7 @@
 // # Kimlik doğrulama
 //
 // Her istek kimlik bilgilerini bir PaymentDealerAuthentication bloğunda
-// taşır. Bloktaki CheckKey isteğe göre değişmez; sabit bir kimlik
+// taşır. Bloktaki CheckKey isteğe göre değişmez. Sabit bir kimlik
 // anahtarıdır, istek imzası değil.
 //
 // # 3D dönüşünün tuhaflığı
@@ -13,7 +13,7 @@
 // veya F (başarısız) eklenip sha256'sı alınır ve sonuç dönüşte hashValue
 // olarak gönderilir. Dönüşteki resultCode başarılı işlemlerde boş gelir.
 //
-// Bunun pratik sonucu şu: CodeForHash ödeme başlatılırken saklanmalı ve
+// Bunun pratik sonucu şu. CodeForHash ödeme başlatılırken saklanmalı ve
 // doğrulama sırasında geri verilmelidir.
 //
 //	response, err := gateway.CreatePayment(ctx, data)
@@ -75,7 +75,7 @@ type Config struct {
 	// PoolPayment, havuz ödemesi kullanılıp kullanılmayacağını bildirir.
 	PoolPayment bool
 
-	// Software, Moka'ya bildirilen yazılım adıdır; verilmezse
+	// Software, Moka'ya bildirilen yazılım adıdır. Verilmezse
 	// "anadolupay".
 	Software string
 
@@ -83,7 +83,7 @@ type Config struct {
 	//
 	// Sıfır değeri (false) doğrulamanın açık olduğu güvenli durumdur.
 	// Moka'da bu doğrulamayı kapatmak ayrıca ödeme sonucunu okumayı da
-	// anlamsızlaştırır: sonuç yalnızca hash'ten okunabiliyor.
+	// anlamsızlaştırır. Sonuç yalnızca hash'ten okunabiliyor.
 	DisableHashVerification bool
 
 	Timeout    time.Duration
@@ -153,8 +153,8 @@ func New(config Config) (*Gateway, error) {
 
 // CreatePayment, ödemeyi başlatır.
 //
-// 3D modellerinde Moka bir yönlendirme adresi döner; form POST edilmez.
-// Yanıtın Raw alanındaki code_for_hash değeri saklanmalıdır — dönüş
+// 3D modellerinde Moka bir yönlendirme adresi döner. Form POST edilmez.
+// Yanıtın Raw alanındaki code_for_hash değeri saklanmalıdır. Dönüş
 // sonucunu okumanın tek yolu odur.
 func (g *Gateway) CreatePayment(
 	ctx context.Context,
@@ -203,7 +203,7 @@ func (g *Gateway) CreatePayment(
 		raw[key] = value
 	}
 
-	// CodeForHash saklanmalıdır; dönüş sonucunu doğrulamanın tek yolu.
+	// CodeForHash saklanmalıdır. Dönüş sonucunu doğrulamanın tek yolu.
 	raw["code_for_hash"] = codeForHash
 
 	return anadolupay.PaymentResponse{
@@ -260,7 +260,7 @@ func (g *Gateway) paymentRequest(data anadolupay.CreatePaymentData) (map[string]
 		"CvcNumber":          card.CVV,
 		"Amount":             amountValue(data.Amount),
 		"Currency":           mokaCurrency(data.Amount.Currency()),
-		// Peşin satışta 0 gönderilir; taksit 2-12 arasındadır.
+		// Peşin satışta 0 gönderilir. Taksit 2-12 arasındadır.
 		"InstallmentNumber": installment,
 		"ClientIP":          data.ClientIP(),
 		"OtherTrxCode":      data.OrderID,
@@ -278,7 +278,7 @@ func (g *Gateway) paymentRequest(data anadolupay.CreatePaymentData) (map[string]
 }
 
 // buyerInformation, alıcı bilgisini kurar. Moka bunu zorunlu tutmaz ama
-// ihtilaf hâlinde ister; boş alanlar hiç gönderilmez.
+// ihtilaf hâlinde ister. Boş alanlar hiç gönderilmez.
 func buyerInformation(customer map[string]any) map[string]string {
 	fields := map[string]string{
 		"BuyerFullName":  anadolupay.MapString(customer, "name"),
@@ -300,7 +300,7 @@ func buyerInformation(customer map[string]any) map[string]string {
 
 // Verify, 3D dönüşünü doğrular.
 //
-// CodeForHash dönüşte gelmediği için sipariş bağlamından alınır; onsuz
+// CodeForHash dönüşte gelmediği için sipariş bağlamından alınır. Onsuz
 // ödeme sonucu okunamaz.
 func (g *Gateway) Verify(
 	_ context.Context,
@@ -348,7 +348,7 @@ func (g *Gateway) Verify(
 
 // Refund, iade talebi oluşturur.
 //
-// Dikkat: bu bir iade talebidir, iadeyi anında gerçekleştirmez. Moka
+// Bu bir iade talebidir, iadeyi anında gerçekleştirmez. Moka
 // yanıtta RefundRequestId döner ve ödemenin durumu hemen değişmez.
 // Aynı gün içinde parayı geri vermek için [Gateway.Cancel] kullanılmalı.
 func (g *Gateway) Refund(
@@ -414,7 +414,7 @@ func (g *Gateway) Capture(
 
 // Status, ödeme durumunu sorgular.
 //
-// Moka'da durum iki alanın birleşimidir: PaymentStatus işlemin ne
+// Moka'da durum iki alanın birleşimidir. PaymentStatus işlemin ne
 // olduğunu (ön provizyon, ödeme, iptal, iade), TrxStatus ise başarılı
 // olup olmadığını söyler. İkisi ayrı okunursa başarısız bir ödeme
 // "ödendi" görünür.
@@ -513,7 +513,7 @@ func (g *Gateway) BinLookup(
 		Raw:      response,
 	}
 
-	// Moka CreditCard / DebitCard döner; paketin karşılığı credit/debit.
+	// Moka CreditCard / DebitCard döner. Paketin karşılığı credit/debit.
 	if creditType := driver.Pick(response, "CreditType"); creditType != "" {
 		result.Type = strings.ToLower(strings.ReplaceAll(strings.ToLower(creditType), "card", ""))
 	}
@@ -556,7 +556,7 @@ func mapStatus(detail map[string]any) anadolupay.OrderStatus {
 // reference, işlem referansını kurar.
 //
 // Moka'nın kendi numarası (VirtualPosOrderId) varsa o kullanılır, yoksa
-// satıcının sipariş numarası. Biçime bakıp tahmin edilmez: verilen değer
+// satıcının sipariş numarası. Biçime bakıp tahmin edilmez. Verilen değer
 // satıcının numarası sayılır, Moka'nın kodu ayrıca
 // metadata["virtual_pos_order_id"] ile bildirilir.
 func reference(id, virtualPosOrderID string) map[string]any {
@@ -634,7 +634,7 @@ func maskedCard(detail map[string]any) string {
 
 // amountValue, tutarı Moka'nın beklediği ondalık sayı olarak kodlar.
 //
-// json.Number kullanılır, float64 değil: kayan noktaya çevirmek tutarı
+// json.Number kullanılır, float64 değil. Kayan noktaya çevirmek tutarı
 // ikili gösterim artıklarına açar ve büyük tutarlarda bilimsel gösterime
 // kayma riski taşır. json.Number değeri gövdeye olduğu gibi, tırnaksız
 // yazar.

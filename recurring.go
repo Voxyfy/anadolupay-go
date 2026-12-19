@@ -24,7 +24,7 @@ var recurringFrequencies = []RecurringFrequency{
 
 // RecurringFrequencies, desteklenen dönem birimlerini döndürür.
 func RecurringFrequencies() []RecurringFrequency {
-	// Kopya döndürülür: çağıran tarafın diliminde yaptığı değişiklik
+	// Kopya döndürülür. Çağıran tarafın diliminde yaptığı değişiklik
 	// paketin iç durumunu bozmasın.
 	frequencies := make([]RecurringFrequency, len(recurringFrequencies))
 	copy(frequencies, recurringFrequencies)
@@ -34,15 +34,15 @@ func RecurringFrequencies() []RecurringFrequency {
 
 // RecurringPlan, tekrarlayan ödeme planıdır.
 //
-// Plan ilk ödemeyle birlikte bankaya bildirilir; sonraki çekimleri
+// Plan ilk ödemeyle birlikte bankaya bildirilir. Sonraki çekimleri
 // banka kendisi başlatır ve kart bilgisi tekrar gönderilmez. Taksitten
-// farkı budur: taksitte tek tutar bankaca bölünür, tekrarlayan ödemede
+// farkı budur. Taksitte tek tutar bankaca bölünür, tekrarlayan ödemede
 // her dönem için yeni bir çekim yapılır.
 //
 // Plan, [CreatePaymentData.Metadata] içinde "recurring" anahtarıyla
 // taşınır.
 type RecurringPlan struct {
-	// Interval, frekans çarpanıdır: 2 + FrequencyMonth iki ayda bir demektir.
+	// Interval, frekans çarpanıdır. 2 + FrequencyMonth iki ayda bir demektir.
 	Interval int
 
 	Frequency RecurringFrequency
@@ -77,7 +77,7 @@ func (p RecurringPlan) Validate() error {
 }
 
 // FrequencyCode, frekansı bankanın beklediği koda çevirir. Banka o
-// frekansı desteklemiyorsa hata döner — desteklenmeyen bir frekansı
+// frekansı desteklemiyorsa hata döner. Desteklenmeyen bir frekansı
 // en yakınına yuvarlamak müşteriden yanlış sıklıkta para çekilmesine
 // yol açar.
 func (p RecurringPlan) FrequencyCode(dictionary map[RecurringFrequency]string) (string, error) {

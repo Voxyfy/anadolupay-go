@@ -17,10 +17,10 @@ type callbackStatus struct {
 
 // initializePayload, 3DS başlatma isteğinin gövdesini kurar.
 //
-// iyzico alanların çoğunu zorunlu tutar ve boş gönderilenleri reddeder;
-// bu yüzden müşteri kaydında bulunmayan alanlar için yer tutucu
+// iyzico alanların çoğunu zorunlu tutar ve boş gönderilenleri reddeder.
+// Bu yüzden müşteri kaydında bulunmayan alanlar için yer tutucu
 // değerler kullanılır. Yer tutucular ödemenin geçmesini sağlar ama
-// sahtecilik değerlendirmesini zayıflatır: gerçek müşteri bilgisi
+// sahtecilik değerlendirmesini zayıflatır. Gerçek müşteri bilgisi
 // varsa geçirilmelidir.
 func initializePayload(data anadolupay.CreatePaymentData, callbackURL string) (map[string]any, error) {
 	card, err := data.ResolvedCard()
@@ -127,7 +127,7 @@ func initializePayload(data anadolupay.CreatePaymentData, callbackURL string) (m
 
 // normalizeCallbackStatus, 3DS dönüşünü normalleştirir.
 //
-// Başarı için iki koşul birlikte aranır: status "success" olmalı ve
+// Başarı için iki koşul birlikte aranır. status "success" olmalı ve
 // mdStatus "1" olmalı. mdStatus'un tek başına yeterli sayılması,
 // doğrulamanın atlandığı akışların (mdStatus 2, 3, 4) başarılı
 // sanılmasına yol açar.
@@ -155,7 +155,7 @@ func authPayload(paymentID, conversationData string) map[string]any {
 	return payload
 }
 
-// pick, müşteri kaydından alanı okur; boşsa yer tutucuya düşer.
+// pick, müşteri kaydından alanı okur. Boşsa yer tutucuya düşer.
 func pick(record map[string]any, key, fallback string) string {
 	if value := anadolupay.MapString(record, key); value != "" {
 		return value
@@ -164,7 +164,7 @@ func pick(record map[string]any, key, fallback string) string {
 	return fallback
 }
 
-// pickAny, sırayla denenen alanlardan ilk dolu olanı döndürür; hiçbiri
+// pickAny, sırayla denenen alanlardan ilk dolu olanı döndürür. Hiçbiri
 // yoksa yer tutucuya düşer.
 func pickAny(record map[string]any, keys []string, fallback string) string {
 	for _, key := range keys {
@@ -177,7 +177,7 @@ func pickAny(record map[string]any, keys []string, fallback string) string {
 }
 
 // compact, boş değerleri gövdeden atar. iyzico bazı alanları boş
-// gönderildiğinde reddeder; hiç göndermemek doğru davranıştır.
+// gönderildiğinde reddeder. Hiç göndermemek doğru davranıştır.
 func compact(record map[string]any) map[string]any {
 	compacted := make(map[string]any, len(record))
 

@@ -34,7 +34,7 @@ type enrollRequest struct {
 type deviceData struct {
 	ClientIP string `xml:"ClientIP"`
 
-	// DeviceChannel için 03: web tarayıcı.
+	// DeviceChannel için 03 web tarayıcı.
 	DeviceChannel string `xml:"DeviceChannel"`
 }
 
@@ -106,7 +106,7 @@ type saleRequest struct {
 // envelope, sorgu ve iade/iptal isteklerinin JSON zarfıdır.
 //
 // Bu istekler ödeme ucundan değil ayrı bir BOA servisinden yürütülüyor ve
-// gövde şeması da farklı: VPosMessage bloğu bir zarfın içine sarılıyor.
+// gövde şeması da farklı. VPosMessage bloğu bir zarfın içine sarılıyor.
 type envelope struct {
 	IsFromExternalNetwork bool   `json:"IsFromExternalNetwork"`
 	BusinessKey           int    `json:"BusinessKey"`

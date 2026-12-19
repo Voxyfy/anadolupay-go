@@ -11,10 +11,10 @@ import (
 //
 // data/ altındaki dosyalar github.com/Voxyfy/anadolupay-data
 // deposunun kopyasıdır ve PHP ile Node paketlerindeki aynı adlı
-// dosyalarla birebir aynıdır; bkz. data/README.md. Veri
+// dosyalarla birebir aynıdır. Bkz. data/README.md. Veri
 // yükseltildiğinde aşağıdaki testler kırılır ve yerel tablolarla
 // birlikte bu sabit de güncellenir. Sabitin elle yükseltilmesi
-// zorunlu: böylece veri değişikliği fark edilmeden geçemez.
+// zorunlu. Böylece veri değişikliği fark edilmeden geçemez.
 const dataVersion = "1.0.0"
 
 type currencyData struct {
@@ -78,7 +78,7 @@ func TestParaBirimiVeriUygunlugu(t *testing.T) {
 	}
 }
 
-// Durum sözlükleri paylaşılan veriyle birebir aynı olmalı; atlanan
+// Durum sözlükleri paylaşılan veriyle birebir aynı olmalı. Atlanan
 // sözlükler gerekçesiyle bildirilmiş olmalı.
 func TestDurumSozlukleriVeriUygunlugu(t *testing.T) {
 	data := loadJSON[orderStatusData](t, "data/order-status.json")
@@ -187,7 +187,7 @@ func knownStatuses(statuses []string) map[OrderStatus]bool {
 	return known
 }
 
-// Paylaşılan verideki her durumun pakette bir sabiti olmalı; olmayan
+// Paylaşılan verideki her durumun pakette bir sabiti olmalı. Olmayan
 // bir durum, eşlemenin sessizce unknown'a düşmesi demektir.
 func TestPaylasilanDurumlarPakettteTanimli(t *testing.T) {
 	data := loadJSON[orderStatusData](t, "data/order-status.json")
@@ -200,7 +200,7 @@ func TestPaylasilanDurumlarPakettteTanimli(t *testing.T) {
 	}
 }
 
-// Eşleme işlevlerinin doğru sözlüğe bağlandığını doğrular: yanlış
+// Eşleme işlevlerinin doğru sözlüğe bağlandığını doğrular. Yanlış
 // sözlüğe bağlanmış bir işlev derleme hatası vermez.
 func TestEslemeIslevleriDogruSozluge_Bagli(t *testing.T) {
 	tests := []struct {
@@ -217,7 +217,7 @@ func TestEslemeIslevleriDogruSozluge_Bagli(t *testing.T) {
 		{"Craftgate WAITING", MapCraftgateStatus("WAITING"), StatusPending},
 		{"Moka 1", MapMokaStatus("1"), StatusPreAuthorized},
 		{"Paratika MR", MapParatikaStatus("MR"), StatusPending},
-		// Bir sözlükte olup diğerinde olmayan kod, karışmayı yakalar:
+		// Bir sözlükte olup diğerinde olmayan kod, karışmayı yakalar.
 		// Tosla'nın "1" kodu paid, Moka'nın "1" kodu ön provizyondur.
 		{"Tosla 1", MapToslaStatus("1"), StatusPaid},
 		{"tanınmayan kod", MapNestPayStatus("ZZZ"), StatusUnknown},
@@ -233,8 +233,8 @@ func TestEslemeIslevleriDogruSozluge_Bagli(t *testing.T) {
 // Paylaşılan verinin kendi değişmezleri.
 //
 // Bu denetimler tabloların pakete uygunluğunu değil, verinin kendi
-// tutarlılığını sınar. Üç paketin hepsinde tekrarlanmaları gerekmiyor;
-// veri her yerde aynı olduğu için tek yerde denetlenmesi yeterli.
+// tutarlılığını sınar. Üç paketin hepsinde tekrarlanmaları gerekmiyor.
+// Veri her yerde aynı olduğu için tek yerde denetlenmesi yeterli.
 func TestPaylasilanVeriDegismezleri(t *testing.T) {
 	currencies := loadJSON[currencyData](t, "data/currencies.json")
 	statuses := loadJSON[orderStatusData](t, "data/order-status.json")
@@ -245,7 +245,7 @@ func TestPaylasilanVeriDegismezleri(t *testing.T) {
 	}
 
 	// Aynı sayısal kodun iki alfabetik koda düşmesi, ters çevirmeyi
-	// (sayısal -> alfabetik) belirsiz hâle getirir; CurrencyAlphabetic
+	// (sayısal -> alfabetik) belirsiz hâle getirir. CurrencyAlphabetic
 	// hangisini döndüreceğini bilemez.
 	owner := make(map[string]string, len(currencies.Numeric))
 

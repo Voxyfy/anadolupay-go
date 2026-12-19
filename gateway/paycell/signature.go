@@ -15,12 +15,12 @@ import (
 
 const driverName = "paycell"
 
-// hash, Paycell'in özet fonksiyonudur: girdi büyük harfe çevrilir,
+// hash, Paycell'in özet fonksiyonudur. Girdi büyük harfe çevrilir,
 // sha256 alınır ve base64 kodlanır.
 //
 // Büyük harfe çevirme adımı atlanırsa imza hiçbir zaman tutmaz ve
-// Paycell'in en sık düşülen tuzağı budur. Dikkat: çevrim ikinci
-// aşamadaki base64 girdisini de kapsar — protokol böyle tanımlı.
+// Paycell'in en sık düşülen tuzağı budur. Çevrim ikinci
+// aşamadaki base64 girdisini de kapsar. Protokol böyle tanımlı.
 func hash(value string) string {
 	sum := sha256.Sum256([]byte(strings.ToUpper(value)))
 
@@ -33,7 +33,7 @@ func hash(value string) string {
 //	hashData     = hash(applicationName + transactionId + transactionDateTime +
 //	                    responseCode + cardToken + secretKey + securityData)
 //
-// İstek imzasında responseCode ve cardToken boştur; yanıt imzasında
+// İstek imzasında responseCode ve cardToken boştur. Yanıt imzasında
 // ikisi de araya girer.
 func (g *Gateway) hashData(transactionID, dateTime, responseCode, cardToken string) string {
 	securityData := hash(g.applicationPassword + g.applicationName)
@@ -76,9 +76,9 @@ func transactionID() (string, error) {
 // transactionDateTime, yyyyMMddHHmmssSSS biçiminde 17 haneli damga
 // üretir.
 //
-// Damga sunucunun yerel saatinden üretilir; PHP ve Node sürümleri de
+// Damga sunucunun yerel saatinden üretilir. PHP ve Node sürümleri de
 // böyle yapıyor. Paycell'in damgayı hangi saat diliminde beklediği
-// belgelenmiş değil ve gerçek ortama karşı ölçülmedi — sunucu UTC'de
+// belgelenmiş değil ve gerçek ortama karşı ölçülmedi. Sunucu UTC'de
 // çalışıyorsa bu bir sorun kaynağı olabilir.
 func transactionDateTime(at time.Time) (string, error) {
 	milli, err := rand.Int(rand.Reader, big.NewInt(1000))
@@ -96,7 +96,7 @@ func transactionDateTime(at time.Time) (string, error) {
 // üretir.
 //
 // Sipariş numarası kısaysa soldan sıfırla doldurulur. Uzunsa sessizce
-// kesmek yerine hata verilir: kesilen bir referans başka bir işlemle
+// kesmek yerine hata verilir. Kesilen bir referans başka bir işlemle
 // çakışabilir ve iade yanlış ödemeye gidebilir.
 func referenceNumber(orderID string) (string, error) {
 	if orderID == "" {

@@ -10,8 +10,8 @@ import (
 	"github.com/Voxyfy/anadolupay-go"
 )
 
-// İmzalanan alanlar ve sıraları. Sıra uca göre değişir ve sabittir;
-// bir alanın yerini değiştirmek imzayı sessizce bozar.
+// İmzalanan alanlar ve sıraları. Sıra uca göre değişir ve sabittir.
+// Bir alanın yerini değiştirmek imzayı sessizce bozar.
 var (
 	// callbackFields, 3DS dönüşünde imzalanan alanlardır.
 	callbackFields = []string{"conversationData", "conversationId", "mdStatus", "paymentId", "status"}
@@ -38,16 +38,16 @@ const defaultWebhookSignatureHeader = "x-iyz-signature-v3"
 // signatureValidator, iyzico'nun iki imza şemasını doğrular.
 //
 // İkisi de HMAC-SHA256 üretip sonucu onaltılık kodlar, ama imzalanan
-// dizgiyi farklı kurar:
+// dizgiyi farklı kurar.
 //
-//  1. Yanıt ve callback imzası: ilgili alanlar iki nokta (":") ile
+//  1. Yanıt ve callback imzası. İlgili alanlar iki nokta (":") ile
 //     birleştirilir ve gizli anahtar yalnızca HMAC anahtarı olarak
 //     kullanılır, veriye eklenmez.
 //
-//  2. Webhook imzası: gizli anahtar hem HMAC anahtarıdır hem de
-//     imzalanan dizginin başına eklenir; alanlar ayraçsız birleştirilir.
+//  2. Webhook imzası. Gizli anahtar hem HMAC anahtarıdır hem de
+//     imzalanan dizginin başına eklenir. Alanlar ayraçsız birleştirilir.
 //
-// Tutar alanlarındaki sondaki sıfırlar imzadan önce atılır: iyzico
+// Tutar alanlarındaki sondaki sıfırlar imzadan önce atılır. iyzico
 // "10.50" değerini "10.5" olarak imzalar.
 type signatureValidator struct {
 	secretKey string
@@ -109,7 +109,7 @@ func (v *signatureValidator) validateRefundResponse(response map[string]any) err
 
 // validateWebhook, bildirimi imza başlığıyla doğrular.
 //
-// iyzico bildirim biçimine göre iki farklı alan dizisi kullanır: ödeme
+// iyzico bildirim biçimine göre iki farklı alan dizisi kullanır. Ödeme
 // bildirimlerinde paymentId, ortak ödeme sayfası (HPP) bildirimlerinde
 // ayrıca token yer alır.
 func (v *signatureValidator) validateWebhook(payload map[string]any, headers map[string]any) error {
@@ -159,7 +159,7 @@ func (v *signatureValidator) assertMatches(expected, incoming string, context ma
 		return anadolupay.InvalidSignatureError(driverName, context)
 	}
 
-	// Sabit süreli karşılaştırma: imzayı bayt bayt sızdıran bir
+	// Sabit süreli karşılaştırma. İmzayı bayt bayt sızdıran bir
 	// karşılaştırma, saldırganın doğru imzayı deneyerek bulmasına
 	// olanak verir.
 	if subtle.ConstantTimeCompare([]byte(expected), []byte(incoming)) != 1 {
@@ -176,7 +176,7 @@ func (v *signatureValidator) payloadSignature(payload map[string]any) string {
 }
 
 // collect, imzaya girecek alan değerlerini sırasıyla toplar. Eksik
-// alanlar boş dizgi olur; iyzico da eksik alanı böyle değerlendirir.
+// alanlar boş dizgi olur. iyzico da eksik alanı böyle değerlendirir.
 func collect(payload map[string]any, fields []string) []string {
 	values := make([]string, len(fields))
 
@@ -194,7 +194,7 @@ func collect(payload map[string]any, fields []string) []string {
 }
 
 // normalizePrice, tutarı iyzico'nun imzada kullandığı biçime getirir.
-// Sondaki sıfırlar atılır ama en az bir ondalık hane korunur:
+// Sondaki sıfırlar atılır ama en az bir ondalık hane korunur.
 // "10.50" => "10.5", "10.00" => "10.0", "10" => "10".
 func normalizePrice(price string) string {
 	if !strings.Contains(price, ".") {
@@ -210,7 +210,7 @@ func normalizePrice(price string) string {
 	return trimmed
 }
 
-// headerValue, başlığı ada duyarsız okur. Değer dizi olabilir: HTTP
+// headerValue, başlığı ada duyarsız okur. Değer dizi olabilir. HTTP
 // başlıkları çok değerlidir ve çağıran taraf http.Header'ı olduğu gibi
 // geçirebilir.
 func headerValue(headers map[string]any, name string) string {

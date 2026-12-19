@@ -15,9 +15,9 @@ type Config struct {
 	//
 	// PHP paketindeki config('anadolupay.drivers') ile
 	// config('anadolupay.banks') ikilisinin yerini burada tek bir harita
-	// alır: banka hazır ayarları da dahil olmak üzere her sürücü bir
-	// fabrikadır. Bu, framework'e bağımlılığı ortadan kaldırır —
-	// çağıran taraf hangi sürücüyü nasıl kuracağını kendisi bilir.
+	// alır. Banka hazır ayarları da dahil olmak üzere her sürücü bir
+	// fabrikadır. Bu, framework'e bağımlılığı ortadan kaldırır.
+	// Çağıran taraf hangi sürücüyü nasıl kuracağını kendisi bilir.
 	Drivers map[string]Factory
 
 	// Order, [Client.OrderID] ile üretilen sipariş numarasının
@@ -28,7 +28,7 @@ type Config struct {
 // Client, ödeme sürücülerini yönetir.
 //
 // Sürücüler ilk istendiğinde üretilir ve önbelleğe alınır. Önbellek
-// kilitle korunur: Go'da aynı Client'a birden fazla goroutine'den
+// kilitle korunur. Go'da aynı Client'a birden fazla goroutine'den
 // erişilmesi olağandır (her HTTP isteği ayrı bir goroutine'dir) ve
 // kilitsiz bir harita eşzamanlı yazımda programı düşürür. PHP ve Node
 // sürümlerinde bu koruma gerekmiyordu.
@@ -52,7 +52,7 @@ type Client struct {
 //
 //	gateway, err := client.Driver("fake")
 func New(config Config) *Client {
-	// Haritanın ve dilimin kopyası alınır: çağıran taraf
+	// Haritanın ve dilimin kopyası alınır. Çağıran taraf
 	// yapılandırmayı sonradan değiştirdiğinde istemcinin davranışı
 	// çalışma ortasında değişmesin.
 	drivers := make(map[string]Factory, len(config.Drivers))
@@ -73,7 +73,7 @@ func New(config Config) *Client {
 // Driver, adı verilen sürücüyü döndürür. İlk çağrıda üretir, sonraki
 // çağrılarda önbellekten verir.
 //
-// Sürücünün [Gateway] sözleşmesine uyduğunu tip sistemi garanti eder;
+// Sürücünün [Gateway] sözleşmesine uyduğunu tip sistemi garanti eder.
 // PHP ve Node sürümlerindeki çalışma zamanı arayüz denetimi burada
 // gereksizdir.
 func (c *Client) Driver(name string) (Gateway, error) {
@@ -108,7 +108,7 @@ func (c *Client) Driver(name string) (Gateway, error) {
 
 // OrderID, yeni bir sipariş numarası üretir (örn. "ODM-4KX9AB2Q7T").
 //
-// Numara ödeme başlatılmadan önce gerekebilir: geri dönüş adresine ve
+// Numara ödeme başlatılmadan önce gerekebilir. Geri dönüş adresine ve
 // satıcının kendi sipariş kaydına aynı değerin yazılması gerekir,
 // dolayısıyla üretimin [CreatePaymentData.WithDefaults] içinde kalması
 // her zaman yeterli olmaz.

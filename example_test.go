@@ -50,7 +50,7 @@ func Example() {
 
 // Bir sürücünün temel sözleşmenin ötesindeki yetenekleri tip iddiasıyla
 // yoklanır. Go'nun yapısal arayüzleri bu kontrolü dilin kendisine
-// devreder; PHP tarafında aynı iş instanceof ile, TypeScript tarafında
+// devreder. PHP tarafında aynı iş instanceof ile, TypeScript tarafında
 // elle yazılmış tip-koruyucu fonksiyonlarla yapılmak zorundaydı.
 func ExampleStatusQuerier() {
 	var gateway anadolupay.Gateway = fake.New()
@@ -88,7 +88,7 @@ func ExampleStatusQuerier() {
 	// tahsil edildi: true
 }
 
-// Bankalar aynı tutarı üç ayrı biçimde bekler; imza bu dizgiden
+// Bankalar aynı tutarı üç ayrı biçimde bekler. İmza bu dizgiden
 // hesaplandığı için biçimin birebir doğru olması gerekir.
 func ExampleMoney() {
 	amount := anadolupay.FromMinorUnits(19990, "TRY")
@@ -113,7 +113,7 @@ func ExampleMoney() {
 	// iso kodu: 949
 }
 
-// Taşıma hatası ile bankanın iş kuralı reddi ayrı ele alınır: reddi
+// Taşıma hatası ile bankanın iş kuralı reddi ayrı ele alınır. Reddi
 // yeniden denemek anlamlıdır, belirsiz bir taşıma hatasını yeniden
 // denemek çift çekim üretebilir.
 func ExampleTransportError() {
@@ -135,7 +135,7 @@ func ExampleTransportError() {
 	// sonuç belirsiz:          true
 }
 
-// Banka istek ve yanıtları loglanmadan önce temizlenir; log kayıtları
+// Banka istek ve yanıtları loglanmadan önce temizlenir. Log kayıtları
 // PCI-DSS kapsamında kart verisi barındıramaz.
 func ExampleScrubBody() {
 	body := "clientid=100&pan=4111111111111111&cvv=123&amount=199.90"

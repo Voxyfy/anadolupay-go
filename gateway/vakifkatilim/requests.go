@@ -25,7 +25,7 @@ type enrollRequest struct {
 	OkURL               string   `xml:"OkUrl"`
 	FailURL             string   `xml:"FailUrl"`
 
-	// Kart alanları 3D Host modelinde gönderilmez; kart banka
+	// Kart alanları 3D Host modelinde gönderilmez. Kart banka
 	// sayfasında toplanır.
 	CardHolderName      string `xml:"CardHolderName,omitempty"`
 	CardNumber          string `xml:"CardNumber,omitempty"`
@@ -101,7 +101,7 @@ type reversalRequest struct {
 	MerchantOrderID string   `xml:"MerchantOrderId"`
 	OrderID         string   `xml:"OrderId"`
 
-	// Amount tutar verilmediğinde hiç gönderilmez; banka bunu tam iade
+	// Amount tutar verilmediğinde hiç gönderilmez. Banka bunu tam iade
 	// olarak değerlendirir.
 	Amount string `xml:"Amount,omitempty"`
 

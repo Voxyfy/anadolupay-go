@@ -8,7 +8,7 @@ const (
 	VerificationSuccess VerificationStatus = "success"
 	VerificationFailed  VerificationStatus = "failed"
 
-	// VerificationPending, akışın henüz bitmediğini bildirir: 3D
+	// VerificationPending, akışın henüz bitmediğini bildirir. 3D
 	// doğrulaması geçilmiş ama provizyon tamamlanmamış olabilir.
 	VerificationPending VerificationStatus = "pending"
 )
@@ -23,7 +23,7 @@ type VerifyPaymentData struct {
 
 	// RawBody, imza doğrulaması için ham istek gövdesidir.
 	//
-	// Ham gövdenin ayrıca taşınması zorunludur: bazı sağlayıcılar
+	// Ham gövdenin ayrıca taşınması zorunludur. Bazı sağlayıcılar
 	// imzayı gövdenin baytları üzerinden hesaplar ve çözümlenip yeniden
 	// serileştirilmiş bir gövde (alan sırası, boşluk, sayı biçimi
 	// değiştiği için) farklı bir imza üretir.

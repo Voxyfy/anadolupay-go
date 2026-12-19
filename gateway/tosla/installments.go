@@ -12,7 +12,7 @@ import (
 // InstallmentOptions, taksit seçeneklerini sorgular.
 //
 // Tosla bu bilgiyi iki ayrı uçtan iki ayrı biçimde veriyor ve hangisinin
-// kullanılacağını BIN'in verilip verilmemesi belirler:
+// kullanılacağını BIN'in verilip verilmemesi belirler.
 //
 //   - BIN verilirse karta özel komisyon oranları döner, tutar dönmez.
 //   - BIN verilmezse taksit başına hesaplanmış tutarlar döner, oran dönmez.
@@ -55,7 +55,7 @@ func (g *Gateway) InstallmentOptions(
 	return mapInstallmentAmounts(response, amount), nil
 }
 
-// mapInstallmentAmounts, GetInstallmentOptions yanıtını eşler: taksit
+// mapInstallmentAmounts, GetInstallmentOptions yanıtını eşler. Taksit
 // sayısı ve karşılık gelen toplam tutar (kuruş, komisyon dâhil).
 func mapInstallmentAmounts(
 	response map[string]any,
@@ -94,8 +94,8 @@ func mapInstallmentAmounts(
 
 // mapCommissionRates, GetCommissionAndInstallmentInfo yanıtını eşler.
 //
-// Oranlar InstallmentRate altında T2, T3… anahtarlarıyla gelir;
-// anahtarın sayısal kısmı taksit sayısıdır.
+// Oranlar InstallmentRate altında T2, T3… anahtarlarıyla gelir.
+// Anahtarın sayısal kısmı taksit sayısıdır.
 func mapCommissionRates(response map[string]any) []anadolupay.InstallmentOption {
 	packages, _ := response["CommissionPackages"].([]any)
 	bankName := driver.Pick(response, "BankName")

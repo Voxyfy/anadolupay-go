@@ -4,7 +4,7 @@ package anadolupay
 // gereken verileri taşır.
 //
 // Kapama tutarı ön provizyondan küçük veya eşit olabilir, büyük
-// olamaz: otel ve araç kiralama gibi nihai tutarın sonradan belli
+// olamaz. Otel ve araç kiralama gibi nihai tutarın sonradan belli
 // olduğu senaryolarda yüksek bloke konur, düşük tahsilat yapılır.
 type CapturePaymentData struct {
 	// OrderID, ön provizyonun sipariş numarasıdır.
@@ -20,7 +20,7 @@ type CapturePaymentData struct {
 	IP string
 }
 
-// ClientIP, müşteri IP'sini döndürür; verilmemişse 127.0.0.1.
+// ClientIP, müşteri IP'sini döndürür. Verilmemişse 127.0.0.1.
 func (d CapturePaymentData) ClientIP() string {
 	if d.IP != "" {
 		return d.IP

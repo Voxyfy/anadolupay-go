@@ -14,7 +14,7 @@ type RefundPaymentData struct {
 
 	// Metadata, bankaya özel ek alanları taşır. Bazı bankalar iade için
 	// sipariş numarası dışında bir referans bekler (örn. Garanti
-	// ref_ret_num); o referans burada taşınır.
+	// ref_ret_num). O referans burada taşınır.
 	Metadata map[string]any
 }
 

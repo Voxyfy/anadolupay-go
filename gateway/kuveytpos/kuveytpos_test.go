@@ -163,7 +163,7 @@ func TestNewEksikYapilandirma(t *testing.T) {
 	}
 }
 
-// İmza iki aşamalı: şifre önce tek başına özetlenir, sonucu ikinci
+// İmza iki aşamalı. Şifre önce tek başına özetlenir, sonucu ikinci
 // özete girer. Atlanırsa her istek imza hatası verir.
 func TestIkiAsamaliImza(t *testing.T) {
 	gateway, _ := stub(t, func(path string, request map[string]any) string { return "" })
@@ -337,7 +337,7 @@ func authenticationResponse(responseCode string) string {
 	return url.QueryEscape(document)
 }
 
-// Dönüşteki alan URL kodlanmış bir XML belgesi; çözülüp provizyon
+// Dönüşteki alan URL kodlanmış bir XML belgesi. Çözülüp provizyon
 // yapılmalı.
 func TestVerifyAuthenticationResponseCozulur(t *testing.T) {
 	gateway, captured := stub(t, func(path string, request map[string]any) string {
@@ -643,10 +643,10 @@ func TestSorguUcuTanimsiz(t *testing.T) {
 }
 
 // BOA gövdeyi ISO-8859-1 ile istiyor ve bu kodlama Türkçe ı, İ, ş, Ş,
-// ğ, Ğ harflerini taşıyamaz — o karakterler soru işaretine dönüşür.
+// ğ, Ğ harflerini taşıyamaz. O karakterler soru işaretine dönüşür.
 //
 // Kodlama PHP ve Node sürümlerinden birebir taşındı. Türkçe bir banka
-// için bu seçim şüpheli görünüyor; doğrusunun ISO-8859-9 olup olmadığı
+// için bu seçim şüpheli görünüyor. Doğrusunun ISO-8859-9 olup olmadığı
 // gerçek terminale karşı ölçülmedi. Test mevcut davranışı sabitliyor ki
 // kodlama değiştirilirse fark görünür olsun.
 func TestLatin1TurkceHarfleriTasiyamaz(t *testing.T) {

@@ -55,7 +55,7 @@ func (r *recorder) all() []capture {
 }
 
 // stub, isteği kaydeden bir sunucu kurar. handler'a yol ve gövde
-// verilir; yanıt data zarfına sarılır.
+// verilir. Yanıt data zarfına sarılır.
 func stub(t *testing.T, handler func(target string, body map[string]any) map[string]any) (*Gateway, *recorder, string) {
 	t.Helper()
 
@@ -174,7 +174,7 @@ func TestUcBoyutluHazirSayfaDondurur(t *testing.T) {
 		t.Fatalf("ödeme kurulamadı: %v", err)
 	}
 
-	// Craftgate'e form POST edilmez; sayfa doğrudan tarayıcıya basılır.
+	// Craftgate'e form POST edilmez. Sayfa doğrudan tarayıcıya basılır.
 	if response.HTMLContent != page {
 		t.Fatalf("sayfa base64'ten çözülmeli, gelen: %q", response.HTMLContent)
 	}
@@ -184,7 +184,7 @@ func TestUcBoyutluHazirSayfaDondurur(t *testing.T) {
 	}
 
 	// Hazır sayfa da müşterinin tarayıcısına basılması gereken bir
-	// adımdır; yanıt bunu bildirmeli.
+	// adımdır. Yanıt bunu bildirmeli.
 	if !response.RequiresForm() {
 		t.Fatal("yanıt tarayıcı adımı gerektirmeli")
 	}
@@ -455,7 +455,7 @@ func callback(fields map[string]string) map[string]any {
 		payload[key] = value
 	}
 
-	// İmza API imzasından farklı: sha256 onaltılık ve "###" ayracı.
+	// İmza API imzasından farklı. sha256 onaltılık ve "###" ayracı.
 	value := testCallbackKey
 	for _, field := range callbackHashFields {
 		value += "###" + fields[field]
@@ -632,7 +632,7 @@ func TestDogrulamaCallbackAnahtariYoksaReddedilir(t *testing.T) {
 		t.Fatalf("geçit kurulamadı: %v", err)
 	}
 
-	// Anahtar yoksa imza doğrulanamaz; sessizce geçmek yerine reddetmek
+	// Anahtar yoksa imza doğrulanamaz. Sessizce geçmek yerine reddetmek
 	// doğru davranış.
 	_, err = gateway.Verify(context.Background(), anadolupay.VerifyPaymentData{
 		Payload: map[string]any{"status": statusSuccess, "hash": "abc"},
@@ -848,7 +848,7 @@ func TestIadeReddiGerekcesiz(t *testing.T) {
 func TestIptalDesteklenmez(t *testing.T) {
 	gateway, _, _ := stub(t, func(string, map[string]any) map[string]any { return nil })
 
-	// Craftgate'te gün içi iptal ayrı bir uç değil; mutabakata girmemiş
+	// Craftgate'te gün içi iptal ayrı bir uç değil. Mutabakata girmemiş
 	// işlemi platform kendisi iptal olarak geçer.
 	if _, ok := any(gateway).(anadolupay.Canceller); ok {
 		t.Fatal("Craftgate ayrı bir iptal ucu sunmuyor, Canceller uygulanmamalı")
@@ -900,7 +900,7 @@ func TestOnProvizyonKapamaTutarsiz(t *testing.T) {
 		t.Fatalf("kapama başarısız: %v", err)
 	}
 
-	// Tutar verilmediğinde bloke tutarının tamamı kapatılır; alan hiç
+	// Tutar verilmediğinde bloke tutarının tamamı kapatılır. Alan hiç
 	// gönderilmez.
 	if records.all()[0].body != "{}" {
 		t.Fatalf("boş gövde beklenirdi: %s", records.all()[0].body)
@@ -1115,7 +1115,7 @@ func TestBinSorgusu(t *testing.T) {
 		t.Fatalf("beklenmeyen yanıt: %+v", response)
 	}
 
-	// Craftgate CREDIT_CARD döner; ortak sözlükte "credit".
+	// Craftgate CREDIT_CARD döner. Ortak sözlükte "credit".
 	if response.Type != anadolupay.CardTypeCredit {
 		t.Fatalf("kart tipi yanlış: %s", response.Type)
 	}
@@ -1154,7 +1154,7 @@ func TestBinSorgusuEksikAlanlar(t *testing.T) {
 		t.Fatalf("sorgu başarısız: %v", err)
 	}
 
-	// Sağlayıcı bildirmediğinde alan nil kalır; "hayır" demek yanlış
+	// Sağlayıcı bildirmediğinde alan nil kalır. "hayır" demek yanlış
 	// olur.
 	if response.Commercial != nil || response.Type != "" {
 		t.Fatalf("bildirilmeyen alanlar boş kalmalı: %+v", response)

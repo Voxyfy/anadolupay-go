@@ -86,7 +86,7 @@ func TestMoneyBicimlendirme(t *testing.T) {
 }
 
 func TestFromFloatKayanNoktaArtiginiTasimaz(t *testing.T) {
-	// 0.1 + 0.2, ikili gösterimde tam olarak 0.3 değildir; kuruşa
+	// 0.1 + 0.2, ikili gösterimde tam olarak 0.3 değildir. Kuruşa
 	// taşımaması gerekir.
 	if got := FromFloat(0.1+0.2, "TRY").MinorUnits(); got != 30 {
 		t.Errorf("FromFloat(0.1+0.2) = %d kuruş, beklenen 30", got)
@@ -125,7 +125,7 @@ func TestMoneyDesteklenmeyenParaBirimi(t *testing.T) {
 }
 
 // Money değer tipi olduğu için karşılaştırma operatörüyle kıyaslanabilir
-// olmalı; bu davranış paketin sözleşmesinin parçasıdır.
+// olmalı. Bu davranış paketin sözleşmesinin parçasıdır.
 func TestMoneyKarsilastirilabilir(t *testing.T) {
 	if FromMinorUnits(100, "TRY") != FromMinorUnits(100, "TRY") {
 		t.Error("aynı tutar ve para birimi eşit olmalı")
@@ -159,7 +159,7 @@ func TestMoneyString(t *testing.T) {
 		t.Errorf("String() = %q, beklenen \"199.90 TRY\"", got)
 	}
 
-	// Sıfır değerinde para birimi yoktur; gösterimin ardında boşluk kalmamalı.
+	// Sıfır değerinde para birimi yoktur. Gösterimin ardında boşluk kalmamalı.
 	if got := (Money{}).String(); got != "0.00" {
 		t.Errorf("boş Money String() = %q, beklenen \"0.00\"", got)
 	}

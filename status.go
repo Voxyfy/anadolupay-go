@@ -3,8 +3,8 @@ package anadolupay
 // StatusResponse, sipariş durumu sorgusunun sonucudur.
 //
 // Durum sorgusunun asıl işi, bankaların birbirine benzemeyen durum
-// kodlarını (Approved, 1, SUCCESS, 00) tek bir sözlüğe indirgemektir;
-// bkz. [MapStatus]. Ham yanıt Raw içinde korunur, böylece eşlemenin
+// kodlarını (Approved, 1, SUCCESS, 00) tek bir sözlüğe indirgemektir.
+// Bkz. [MapStatus]. Ham yanıt Raw içinde korunur, böylece eşlemenin
 // yetmediği durumlarda kaynak veri kaybolmaz.
 type StatusResponse struct {
 	// Found, bankanın bu sipariş numarasını tanıyıp tanımadığını
@@ -23,7 +23,7 @@ type StatusResponse struct {
 
 	// TransactionTime, bankanın bildirdiği işlem zamanıdır ve ham dizgi
 	// olarak taşınır. Bankaların tarih biçimleri birbirinden farklıdır
-	// ve bir kısmı saat dilimi bilgisi vermez; çözümlemeyi sürücüye
+	// ve bir kısmı saat dilimi bilgisi vermez. Çözümlemeyi sürücüye
 	// bırakmak, çözümlenemeyen bir tarih yüzünden geçerli bir yanıtı
 	// kaybetmekten iyidir.
 	TransactionTime string
@@ -39,8 +39,8 @@ type StatusResponse struct {
 
 // StatusNotFound, bankanın sipariş numarasını tanımadığı yanıtı üretir.
 //
-// Ödeme başlatılmadan önce zaman aşımı alınmışsa beklenen sonuç budur:
-// işlem bankaya hiç ulaşmamıştır ve yeniden denemek güvenlidir.
+// Ödeme başlatılmadan önce zaman aşımı alınmışsa beklenen sonuç budur.
+// İşlem bankaya hiç ulaşmamıştır ve yeniden denemek güvenlidir.
 func StatusNotFound(orderID string, raw map[string]any) StatusResponse {
 	return StatusResponse{
 		Found:   false,
@@ -51,7 +51,7 @@ func StatusNotFound(orderID string, raw map[string]any) StatusResponse {
 }
 
 // IsPaid, paranın tahsil edilip edilmediğini bildirir. Ön provizyonda
-// false döner: tutar bloke edilmiştir, tahsil edilmemiştir.
+// false döner. Tutar bloke edilmiştir, tahsil edilmemiştir.
 func (r StatusResponse) IsPaid() bool { return r.Status == StatusPaid }
 
 func (r StatusResponse) IsPending() bool { return r.Status == StatusPending }

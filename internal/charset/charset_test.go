@@ -7,7 +7,7 @@ import (
 
 // ISO-8859-9'un ISO-8859-1'den ayrıldığı altı konum. Bu tablo
 // golang.org/x/text/encoding/charmap ile 256 baytın tamamında
-// karşılaştırılarak doğrulandı; test onu burada sabitliyor.
+// karşılaştırılarak doğrulandı. Test onu burada sabitliyor.
 func TestLatin5TurkceHarfler(t *testing.T) {
 	tests := map[string]byte{
 		"Ğ": 0xD0,
@@ -37,7 +37,7 @@ func TestLatin5TurkceHarfler(t *testing.T) {
 	}
 }
 
-// Türkçe alfabenin tamamı tek baytlık kalmalı: çift bayta dönüşen bir
+// Türkçe alfabenin tamamı tek baytlık kalmalı. Çift bayta dönüşen bir
 // karakter, bankanın uzunluk denetimini ve imzayı bozar.
 func TestLatin5TurkceAlfabeTekBayt(t *testing.T) {
 	alphabet := "abcçdefgğhıijklmnoöprsştuüvyzABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ"
@@ -70,7 +70,7 @@ func TestLatin5GidisDonus(t *testing.T) {
 }
 
 // ISO-8859-9'da yeri Türkçe harflere bırakılmış Latin-1 karakterleri
-// kodlanamaz; ödemeyi reddetmek yerine ikame edilir.
+// kodlanamaz. Ödemeyi reddetmek yerine ikame edilir.
 func TestLatin5KodlanamayanKarakterler(t *testing.T) {
 	for _, text := range []string{"Ð", "Ý", "Þ", "ð", "ý", "þ", "日本語", "😀"} {
 		encoded := Encode(text, Latin5)
@@ -194,7 +194,7 @@ func TestLatin1BaytDegerleri(t *testing.T) {
 }
 
 // ISO-8859-1 Türkçe ı, İ, ş, Ş, ğ, Ğ harflerini taşımaz. BOA tabanlı
-// bankalar gövdeyi bu kodlamada istiyor; o karakterler ikame edilir.
+// bankalar gövdeyi bu kodlamada istiyor. O karakterler ikame edilir.
 func TestLatin1TurkceHarfleriTasiyamaz(t *testing.T) {
 	for _, text := range []string{"ı", "İ", "ş", "Ş", "ğ", "Ğ"} {
 		encoded := Encode(text, Latin1)
@@ -205,7 +205,7 @@ func TestLatin1TurkceHarfleriTasiyamaz(t *testing.T) {
 	}
 
 	// Aynı metinde taşınabilir harfler korunmalı. "Işık"ın ilk harfi
-	// düz ASCII I; Latin-1'de temsil edilebiliyor.
+	// düz ASCII I. Latin-1'de temsil edilebiliyor.
 	if got := string(Encode("Işık", Latin1)); got != "I??k" {
 		t.Errorf("Işık => %q, beklenen I??k", got)
 	}
@@ -219,7 +219,7 @@ func TestLatin1AralikDisi(t *testing.T) {
 	}
 }
 
-// Latin-1 ve Latin-5 aynı baytı farklı harfe çözer; ikisinin
+// Latin-1 ve Latin-5 aynı baytı farklı harfe çözer. İkisinin
 // karıştırılması sessiz veri bozulmasıdır.
 func TestLatin1VeLatin5Ayrisir(t *testing.T) {
 	// 0xDE Latin-5'te Ş, Latin-1'de Þ.

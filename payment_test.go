@@ -53,7 +53,7 @@ func TestCreatePaymentDataWithDefaultsVerilenlereDokunmaz(t *testing.T) {
 	}
 }
 
-// Sipariş numarasının üretim anı önemlidir: aynı veriden iki kez okuma
+// Sipariş numarasının üretim anı önemlidir. Aynı veriden iki kez okuma
 // yapmak farklı numara üretmemeli, çünkü numara geri dönüş adresine ve
 // satıcının kaydına aynı değerle yazılır.
 func TestCreatePaymentDataWithDefaultsIdempotent(t *testing.T) {
@@ -98,7 +98,7 @@ func TestCreatePaymentDataClientIP(t *testing.T) {
 	}
 
 	// Bazı bankalar IP alanını zorunlu tutar ve boş gönderildiğinde
-	// isteği reddeder; yedek değer bu yüzden var.
+	// isteği reddeder. Yedek değer bu yüzden var.
 	empty := CreatePaymentData{}
 	if got := empty.ClientIP(); got != "127.0.0.1" {
 		t.Errorf("ClientIP() = %q, beklenen 127.0.0.1", got)
@@ -136,7 +136,7 @@ func TestCreatePaymentDataResolvedCard(t *testing.T) {
 		t.Errorf("kart müşteri kaydından üretilmeliydi: %v", card)
 	}
 
-	// 3D Host akışında kart satıcıya hiç uğramaz; kartsız veri hata
+	// 3D Host akışında kart satıcıya hiç uğramaz. Kartsız veri hata
 	// değildir.
 	none, err := CreatePaymentData{Model: Model3DHost}.ResolvedCard()
 	if err != nil {
@@ -186,7 +186,7 @@ func TestPaymentResponseRequiresForm(t *testing.T) {
 	}
 }
 
-// Go'da map gezinme sırası rastgeledir; üretilen HTML'in çağrıdan
+// Go'da map gezinme sırası rastgeledir. Üretilen HTML'in çağrıdan
 // çağrıya aynı kalması testlerin ve hata ayıklamanın koşuludur.
 func TestPaymentResponseHTMLFormKararli(t *testing.T) {
 	response := PaymentResponse{

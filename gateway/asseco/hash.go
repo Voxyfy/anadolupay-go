@@ -25,7 +25,7 @@ var hashExcludedFields = map[string]bool{
 // sha512 özeti base64 kodlanır.
 //
 // Boş alanlar atlanmaz, boş dizgi olarak imzaya girer. Banka da böyle
-// yapıyor; atlanırsa o alanlar imzadan düşer ve her 3D dönüşü imza
+// yapıyor. Atlanırsa o alanlar imzadan düşer ve her 3D dönüşü imza
 // hatası verir.
 func createHash(fields map[string]any, secretKey string) string {
 	values := make(map[string]string, len(fields))
@@ -41,7 +41,7 @@ func createHash(fields map[string]any, secretKey string) string {
 			continue
 		}
 
-		// Kayıt ve dizi değerler imzaya girmez: banka bunları düz alan
+		// Kayıt ve dizi değerler imzaya girmez. Banka bunları düz alan
 		// olarak göndermez.
 		switch value.(type) {
 		case map[string]any, []any, []string:

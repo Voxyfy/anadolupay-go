@@ -25,7 +25,7 @@ func TestMapStatus(t *testing.T) {
 }
 
 // Bilinmeyen bir kodu sessizce "başarılı" saymak ödeme yolunda
-// yapılabilecek en pahalı hatadır; bilinmediğini söylemek doğrudur.
+// yapılabilecek en pahalı hatadır. Bilinmediğini söylemek doğrudur.
 func TestMapStatusTaninmayanKod(t *testing.T) {
 	dictionary := map[string]OrderStatus{"APPROVED": StatusPaid}
 
@@ -40,8 +40,8 @@ func TestMapStatusTaninmayanKod(t *testing.T) {
 	}
 }
 
-// Büyük harfe çevrilerek bulunamayan kod, ham hâliyle de aranmalı:
-// bazı sağlayıcıların kodları küçük harf duyarlıdır.
+// Büyük harfe çevrilerek bulunamayan kod, ham hâliyle de aranmalı.
+// Bazı sağlayıcıların kodları küçük harf duyarlıdır.
 func TestMapStatusHamKodlaDaArar(t *testing.T) {
 	dictionary := map[string]OrderStatus{"pending_3d": StatusPending}
 

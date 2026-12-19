@@ -54,7 +54,7 @@ func TestDecodeIcIceElemanlar(t *testing.T) {
 	}
 }
 
-// Tekrar eden elemanlar diziye dönüşmeli; ilkini ezmek veriyi sessizce
+// Tekrar eden elemanlar diziye dönüşmeli. İlkini ezmek veriyi sessizce
 // kaybettirir.
 func TestDecodeTekrarEdenElemanlar(t *testing.T) {
 	document := `<Response>
@@ -101,7 +101,7 @@ func TestDecodeOznitelikler(t *testing.T) {
 	}
 }
 
-// Ad alanı ön ekleri atılmalı: sürücüler alanları ön eksiz adlarıyla
+// Ad alanı ön ekleri atılmalı. Sürücüler alanları ön eksiz adlarıyla
 // okur.
 func TestDecodeAdAlaniOnEkleriAtilir(t *testing.T) {
 	document := `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
@@ -122,7 +122,7 @@ func TestDecodeAdAlaniOnEkleriAtilir(t *testing.T) {
 		t.Errorf("iç alan = %v", body["Result"])
 	}
 
-	// Ad alanı beyanı veri değil; kayda taşınmamalı.
+	// Ad alanı beyanı veri değil. Kayda taşınmamalı.
 	if _, ok := record[AttributePrefix+"xmlns"]; ok {
 		t.Errorf("ad alanı beyanı kayda taşındı: %v", record)
 	}
@@ -138,7 +138,7 @@ func TestDecodeBosVeGecersizGovde(t *testing.T) {
 	}
 }
 
-// NestPay ailesi yanıtı ISO-8859-9'da gönderir; UTF-8 varsayarak okumak
+// NestPay ailesi yanıtı ISO-8859-9'da gönderir. UTF-8 varsayarak okumak
 // Türkçe karakterleri bozar.
 func TestDecodeLatin5Yanit(t *testing.T) {
 	document := `<Response><ErrMsg>Kart şifresi hatalı</ErrMsg></Response>`
@@ -178,7 +178,7 @@ func TestEncodeBildirimVeSiralama(t *testing.T) {
 		t.Errorf("bildirim eksik: %s", document)
 	}
 
-	// Alan sırası struct sırasını izlemeli: bankaların şema doğrulayan
+	// Alan sırası struct sırasını izlemeli. Bankaların şema doğrulayan
 	// ayrıştırıcıları alanları belgelenen sırada bekler.
 	nameIndex := strings.Index(document, "<Name>")
 	amountIndex := strings.Index(document, "<Total>")
@@ -215,7 +215,7 @@ func TestEncodeLatin5Baytlari(t *testing.T) {
 		t.Errorf("bildirimde kodlama yok: %s", encoded)
 	}
 
-	// "Ş" tek bayt olmalı; UTF-8'e kaçmışsa iki bayt olurdu.
+	// "Ş" tek bayt olmalı. UTF-8'e kaçmışsa iki bayt olurdu.
 	if !bytesContain(encoded, 0xDE) {
 		t.Errorf("Ş tek baytlık kodlanmadı: % x", encoded)
 	}
@@ -241,7 +241,7 @@ func bytesContain(data []byte, value byte) bool {
 	return false
 }
 
-// Yüzde kodlama bayt güvenli olmalı: net/url dizgiyi UTF-8'e çevirip
+// Yüzde kodlama bayt güvenli olmalı. net/url dizgiyi UTF-8'e çevirip
 // kodlar ve Latin-5 baytlarını bozar.
 func TestPercentEncodeBytes(t *testing.T) {
 	if got := PercentEncodeBytes([]byte("ABCabc123-_.~")); got != "ABCabc123-_.~" {

@@ -4,17 +4,17 @@ package anadolupay
 //
 // Bu tabloların kaynağı paketin kodu değil, data/order-status.json
 // dosyasıdır. Aynı dosya AnadoluPay'in PHP ve Node paketlerinde de
-// birebir aynı içerikle taşınır: bir eşleme değiştiğinde üçünde
+// birebir aynı içerikle taşınır. Bir eşleme değiştiğinde üçünde
 // birlikte değişmesi gerekir, çünkü aynı bankanın aynı kodu üç dilde
 // farklı duruma eşlenirse sapma sessizce olur ve ödeme yolunda sessiz
 // sapmanın bedeli, başarısız bir işlemin başarılı sanılmasıdır.
 //
-// Dosyanın kanonik hâli github.com/Voxyfy/anadolupay-data deposunda;
-// paketlerdeki kopyalar oradan alınır. Buradaki tablonun o dosyadan
+// Dosyanın kanonik hâli github.com/Voxyfy/anadolupay-data deposunda.
+// Paketlerdeki kopyalar oradan alınır. Buradaki tablonun o dosyadan
 // ayrılması TestDurumSozlukleriVeriUygunlugu tarafından yakalanır.
 //
 // Tablolar dışa kapalıdır. Dışa açık bir map, tüketicinin çalışma
-// zamanında durum eşlemesini değiştirmesine izin verirdi; ödeme
+// zamanında durum eşlemesini değiştirmesine izin verirdi. Ödeme
 // yolunda bozulmuş bir eşlemenin sonucu, başarısız bir işlemin
 // başarılı sanılmasıdır. Erişim aşağıdaki eşleme işlevleriyle sağlanır.
 
@@ -32,7 +32,7 @@ var nestPayStatuses = map[string]OrderStatus{
 }
 
 // garantiStatuses, Garanti BBVA sipariş durumlarıdır. WAITINGPOSTAUTH
-// ön provizyondur: tutar bloke edilmiş, tahsil edilmemiştir.
+// ön provizyondur. Tutar bloke edilmiş, tahsil edilmemiştir.
 var garantiStatuses = map[string]OrderStatus{
 	"APPROVED":        StatusPaid,
 	"VOID":            StatusCancelled,
@@ -44,7 +44,7 @@ var garantiStatuses = map[string]OrderStatus{
 }
 
 // boaStatuses, Kuveyt Türk ve Vakıf Katılım kodlarıdır. 4 ve 5 kısmi ve
-// tam iadeyi ayırır; ortak durum ikisinde de aynıdır.
+// tam iadeyi ayırır. Ortak durum ikisinde de aynıdır.
 var boaStatuses = map[string]OrderStatus{
 	"1": StatusPaid,
 	"4": StatusRefunded,
@@ -85,7 +85,7 @@ var craftgateStatuses = map[string]OrderStatus{
 
 // mokaStatuses, Moka United PaymentStatus kodlarıdır.
 //
-// Bu kod tek başına yeterli değildir: işlemin başarılı olup olmadığını
+// Bu kod tek başına yeterli değildir. İşlemin başarılı olup olmadığını
 // TrxStatus söyler ve sürücü önce onu kontrol eder. Buradaki eşleme
 // yalnızca işlemin hangi aşamada olduğunu anlatır.
 var mokaStatuses = map[string]OrderStatus{
@@ -98,7 +98,7 @@ var mokaStatuses = map[string]OrderStatus{
 
 // paratikaStatuses, Paratika transactionStatus kodlarıdır.
 //
-// MR (manuel inceleme) kasıtlı olarak pending'dir: işlem henüz
+// MR (manuel inceleme) kasıtlı olarak pending'dir. İşlem henüz
 // sonuçlanmamıştır, başarılı da başarısız da sayılamaz.
 var paratikaStatuses = map[string]OrderStatus{
 	"AP": StatusPaid,
@@ -124,7 +124,7 @@ var statusDictionaries = map[string]map[string]OrderStatus{
 
 // omittedDictionaries, paylaşılan veride bulunup bu paketin bilinçli
 // olarak taşımadığı sözlüklerdir. Gerekçesiz atlama olmasın diye liste
-// açık tutulur; uygunluk testi burada yazılı olmayan bir eksiği hata
+// açık tutulur. Uygunluk testi burada yazılı olmayan bir eksiği hata
 // sayar.
 var omittedDictionaries = map[string]string{
 	"PARAM": "Param TMSF kayyımlığında ve sanal POS altyapısı fiilen kapalı; " +

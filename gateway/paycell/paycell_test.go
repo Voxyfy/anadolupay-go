@@ -162,7 +162,7 @@ func TestNewEksikYapilandirma(t *testing.T) {
 	}
 }
 
-// Paycell'in en sık düşülen tuzağı: özet girdisi büyük harfe
+// Paycell'in en sık düşülen tuzağı. Özet girdisi büyük harfe
 // çevrilmeden hesaplanırsa imza hiçbir zaman tutmaz.
 func TestHashGirdiyiBuyukHarfeCevirir(t *testing.T) {
 	lower := hash("abc")
@@ -238,7 +238,7 @@ func TestIslemNumarasiVeDamga(t *testing.T) {
 	}
 }
 
-// Referans numarası 20 hanedir; kısa numara soldan doldurulur, uzun
+// Referans numarası 20 hanedir. Kısa numara soldan doldurulur, uzun
 // numara sessizce kesilmez.
 func TestReferansNumarasi(t *testing.T) {
 	reference, err := referenceNumber("ODM-12345")
@@ -264,14 +264,14 @@ func TestReferansNumarasi(t *testing.T) {
 		t.Errorf("rakamsız referans = %q", reference)
 	}
 
-	// Yirmi haneden uzun numara kesilmek yerine hata verir: kesilen bir
+	// Yirmi haneden uzun numara kesilmek yerine hata verir. Kesilen bir
 	// referans başka bir işlemle çakışabilir.
 	if _, err := referenceNumber("123456789012345678901"); err == nil {
 		t.Fatal("uzun referans için hata beklendi")
 	}
 }
 
-// 3D akışı üç adımlıdır: token, oturum, form.
+// 3D akışı üç adımlıdır. Token, oturum, form.
 func TestCreatePayment3D(t *testing.T) {
 	// Token yanıtının imzası doğrulandığı için bu akış imzalı yanıt
 	// üreten sunucuyu kullanır.
@@ -299,7 +299,7 @@ func TestCreatePayment3D(t *testing.T) {
 	}
 
 	// Dönüş adresi oturum kimliğini ve abone numarasını sorgu dizgisinde
-	// taşımalı: Paycell bunları gövdede geri göndermiyor.
+	// taşımalı. Paycell bunları gövdede geri göndermiyor.
 	callback, err := url.Parse(response.FormFields["callbackurl"])
 	if err != nil {
 		t.Fatalf("dönüş adresi çözümlenemedi: %v", err)
@@ -600,7 +600,7 @@ func TestVerifyBasarili(t *testing.T) {
 	}
 }
 
-// mdStatus 1-4 arası başarı, dışındakiler başarısızdır; ayrıca
+// mdStatus 1-4 arası başarı, dışındakiler başarısızdır. Ayrıca
 // currentStep ödemenin düştüğünü bildirebilir.
 func TestVerifyOturumSonucu(t *testing.T) {
 	tests := []struct {
@@ -852,7 +852,7 @@ func TestYanitBasligiIkiAdiDaOkur(t *testing.T) {
 	}
 }
 
-// Abone numarası sırası: açıkça verilen, müşteri kaydı, yapılandırma.
+// Abone numarası sırası. Açıkça verilen, müşteri kaydı, yapılandırma.
 func TestAboneNumarasiSirasi(t *testing.T) {
 	gateway, _ := stub(t, func(path string, body map[string]any) map[string]any {
 		return map[string]any{}

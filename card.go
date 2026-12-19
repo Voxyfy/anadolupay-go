@@ -6,7 +6,7 @@ import "strings"
 //
 // Bu yapı asla loglanmamalı ve kalıcı olarak saklanmamalıdır. Kazara
 // sızmayı zorlaştırmak için [CardData.String] ve [CardData.GoString]
-// maskeli gösterim döndürür: fmt paketiyle basılan bir kart nesnesi
+// maskeli gösterim döndürür. fmt paketiyle basılan bir kart nesnesi
 // kart numarasını açığa çıkarmaz.
 //
 //	fmt.Printf("%v",   card) // 454671******7894
@@ -14,17 +14,17 @@ import "strings"
 //	fmt.Printf("%#v",  card) // anadolupay.CardData{...maskelenmiş...}
 //
 // Yine de yansıma (reflection) ile alanları tek tek okuyan bir
-// günlükleyici bu korumayı aşar; yapıyı hiç loglamamak tek güvenli yoldur.
+// günlükleyici bu korumayı aşar. Yapıyı hiç loglamamak tek güvenli yoldur.
 type CardData struct {
-	// Number, kart numarasıdır; yalnızca rakam içermelidir.
+	// Number, kart numarasıdır. Yalnızca rakam içermelidir.
 	// [CardFromMap] bunu garanti eder, doğrudan kurulan yapılarda
 	// çağıranın sorumluluğundadır.
 	Number string
 
-	// ExpireMonth, son kullanma ayıdır; iki hane (örn. "01").
+	// ExpireMonth, son kullanma ayıdır. İki hane (örn. "01").
 	ExpireMonth string
 
-	// ExpireYear, son kullanma yılıdır; iki veya dört hane
+	// ExpireYear, son kullanma yılıdır. İki veya dört hane
 	// (örn. "30" veya "2030").
 	ExpireYear string
 
@@ -108,13 +108,13 @@ func (c CardData) ExpireYearLong() string {
 }
 
 // Expiry, son kullanma tarihini istenen kalıpta döndürür. Desteklenen
-// yer tutucular: 'm' (ay), 'y' (yıl kısa), 'Y' (yıl uzun).
+// yer tutucular. 'm' (ay), 'y' (yıl kısa), 'Y' (yıl uzun).
 //
 //	card.Expiry("m/y")  // "01/30"
 //	card.Expiry("Ym")   // "203001"
 //
 // Bankaların son kullanma tarihi biçimleri birbirine benzemez ve bu
-// dizgi çoğu zaman imzaya girer; biçimi sürücüde elle kurmak yerine
+// dizgi çoğu zaman imzaya girer. Biçimi sürücüde elle kurmak yerine
 // buradan geçirmek biçim hatalarını tek yerde toplar.
 func (c CardData) Expiry(format string) string {
 	return strings.NewReplacer(
@@ -124,7 +124,7 @@ func (c CardData) Expiry(format string) string {
 	).Replace(format)
 }
 
-// Masked, kart numarasını maskeler: ilk altı ve son dört hane korunur.
+// Masked, kart numarasını maskeler. İlk altı ve son dört hane korunur.
 // Loglama için güvenli gösterim budur.
 func (c CardData) Masked() string {
 	length := len(c.Number)

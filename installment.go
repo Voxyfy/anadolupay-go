@@ -3,18 +3,18 @@ package anadolupay
 // InstallmentOption, bir taksit adedi için müşterinin ödeyeceği toplam
 // ve aylık tutarı taşır.
 //
-// Komisyon oranları bankaya, karta ve kampanyaya göre değişir; sabit
+// Komisyon oranları bankaya, karta ve kampanyaya göre değişir. Sabit
 // bir tablo tutmak yerine sorgulamak müşteriye yanlış tutar
 // göstermeyi engeller.
 type InstallmentOption struct {
-	// Count, taksit adedidir; 1 tek çekim demektir.
+	// Count, taksit adedidir. 1 tek çekim demektir.
 	Count int
 
 	TotalPrice   *Money
 	MonthlyPrice *Money
 
 	// CommissionRate, komisyon oranıdır (yüzde). nil, sağlayıcının oranı
-	// bildirmediği anlamına gelir; sıfır komisyon anlamına gelmez.
+	// bildirmediği anlamına gelir. Sıfır komisyon anlamına gelmez.
 	CommissionRate *float64
 
 	BankName string

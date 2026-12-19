@@ -7,13 +7,13 @@ import (
 
 // Gevşek kayıt yardımcıları.
 //
-// Ödeme yolunda veri sık sık map[string]any olarak gelir: HTTP form
+// Ödeme yolunda veri sık sık map[string]any olarak gelir. HTTP form
 // gövdesi, JSON yükü, banka yanıtı. Bu dosyadaki yardımcılar o
-// kayıtlardan güvenli okuma yapar — eksik anahtar ya da beklenmeyen tip
+// kayıtlardan güvenli okuma yapar. Eksik anahtar ya da beklenmeyen tip
 // panik üretmez, sıfır değer döndürür.
 
 // toString, gevşek bir değeri dizgiye çevirir. Sayısal tipler için
-// fmt.Sprint yerine strconv kullanılır: fmt.Sprint bir float64'ü
+// fmt.Sprint yerine strconv kullanılır. fmt.Sprint bir float64'ü
 // "1.999e+06" gibi bilimsel gösterimle yazabilir ve bu biçim imzaya
 // girdiğinde işlem reddedilir.
 func toString(value any) string {
@@ -86,12 +86,12 @@ func lookupMap(record map[string]any, key string) (map[string]any, bool) {
 // çevirir. Sürücüler yanıtları map[string]any olarak okuduğu için bu
 // çevrim her sürücüde gerekir.
 //
-// Sayısal değerler bilimsel gösterime kaymaz: encoding/json sayıları
+// Sayısal değerler bilimsel gösterime kaymaz. encoding/json sayıları
 // float64 olarak çözer ve 1999000 gibi bir tutar fmt ile "1.999e+06"
 // yazılabilir. Böyle bir dizgi imzaya girdiğinde işlem reddedilir.
 func StringValue(value any) string { return toString(value) }
 
-// MapString, bir kayıttan alanı dizgi olarak okur; alan yoksa boş dizgi
+// MapString, bir kayıttan alanı dizgi olarak okur. Alan yoksa boş dizgi
 // döner.
 func MapString(record map[string]any, key string) string {
 	return lookupString(record, key)

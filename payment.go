@@ -10,20 +10,20 @@ import (
 type PaymentModel string
 
 const (
-	// Model3DSecure: kimlik doğrulama sonrası ayrı bir provizyon isteği
+	// Model3DSecure. Kimlik doğrulama sonrası ayrı bir provizyon isteği
 	// atılır. Doğrulama başarılı olsa bile provizyon reddedilebilir, bu
 	// yüzden iki adımın ikisi de izlenmelidir.
 	Model3DSecure PaymentModel = "3d"
 
-	// Model3DPay: kimlik doğrulama ve provizyon tek adımda banka
+	// Model3DPay. Kimlik doğrulama ve provizyon tek adımda banka
 	// tarafında yapılır.
 	Model3DPay PaymentModel = "3d_pay"
 
-	// Model3DHost: kart bilgileri de dahil tüm form banka tarafında
-	// toplanır; kart verisi satıcı sunucusuna hiç uğramaz.
+	// Model3DHost. Kart bilgileri de dahil tüm form banka tarafında
+	// toplanır. Kart verisi satıcı sunucusuna hiç uğramaz.
 	Model3DHost PaymentModel = "3d_host"
 
-	// ModelNonSecure: 3D doğrulaması olmadan doğrudan provizyon. Sahtecilik
+	// ModelNonSecure. 3D doğrulaması olmadan doğrudan provizyon. Sahtecilik
 	// sorumluluğu satıcıda kalır.
 	ModelNonSecure PaymentModel = "regular"
 )
@@ -31,7 +31,7 @@ const (
 // CreatePaymentData, yeni bir ödeme başlatmak için gereken verileri
 // taşır.
 //
-// Yapı doğrudan alan atamasıyla kurulur; varsayılanlar
+// Yapı doğrudan alan atamasıyla kurulur. Varsayılanlar
 // [CreatePaymentData.WithDefaults] ile uygulanır ve sürücüler işe
 // başlamadan önce onu çağırır.
 type CreatePaymentData struct {
@@ -53,7 +53,7 @@ type CreatePaymentData struct {
 
 	Card *CardData
 
-	// Installment, taksit sayısıdır; 0 veya 1 tek çekim demektir.
+	// Installment, taksit sayısıdır. 0 veya 1 tek çekim demektir.
 	Installment int
 
 	Model PaymentModel
@@ -62,17 +62,17 @@ type CreatePaymentData struct {
 
 	Lang string
 
-	// PreAuthorization true ise tutar bloke edilir ama tahsil edilmez;
-	// tahsilat sonradan [PreAuthorizer.Capture] ile yapılır.
+	// PreAuthorization true ise tutar bloke edilir ama tahsil edilmez.
+	// Tahsilat sonradan [PreAuthorizer.Capture] ile yapılır.
 	PreAuthorization bool
 }
 
 // WithDefaults, eksik alanları varsayılanlarıyla doldurmuş bir kopya
-// döndürür: sipariş numarası boşsa üretilir, ödeme modeli 3D Secure,
+// döndürür. Sipariş numarası boşsa üretilir, ödeme modeli 3D Secure,
 // dil "tr", taksit en az 1 olur.
 //
 // Üretimin okuma anında değil burada yapılmasının nedeni,
-// idempotentliktir: sipariş numarasını her okuyuşta yeniden üretmek,
+// idempotentliktir. Sipariş numarasını her okuyuşta yeniden üretmek,
 // ödeme ile geri dönüş adresine yazılan numaranın farklı olmasına yol
 // açar ve işlem eşlenemez hâle gelir.
 func (d CreatePaymentData) WithDefaults(options ...OrderNumberOption) (CreatePaymentData, error) {
@@ -109,7 +109,7 @@ func (d CreatePaymentData) AsPreAuthorization() CreatePaymentData {
 	return d
 }
 
-// Installments, taksit sayısını normalize eder; tek çekimde 1 döner.
+// Installments, taksit sayısını normalize eder. Tek çekimde 1 döner.
 func (d CreatePaymentData) Installments() int {
 	if d.Installment > 1 {
 		return d.Installment
@@ -118,7 +118,7 @@ func (d CreatePaymentData) Installments() int {
 	return 1
 }
 
-// ClientIP, müşteri IP'sini döndürür; alan boşsa Customer["ip"]'ye,
+// ClientIP, müşteri IP'sini döndürür. Alan boşsa Customer["ip"]'ye,
 // o da yoksa 127.0.0.1'e düşer.
 //
 // Yedeğin var olmasının nedeni bazı bankaların IP alanını zorunlu
@@ -135,8 +135,8 @@ func (d CreatePaymentData) ClientIP() string {
 	return "127.0.0.1"
 }
 
-// ResolvedCard, kart bilgisini döndürür; alan boşsa Customer["card"]
-// kaydından üretmeyi dener. Kart hiç verilmemişse (nil, nil) döner —
+// ResolvedCard, kart bilgisini döndürür. Alan boşsa Customer["card"]
+// kaydından üretmeyi dener. Kart hiç verilmemişse (nil, nil) döner.
 // 3D Host akışında kart satıcıya hiç uğramaz, bu beklenen durumdur.
 func (d CreatePaymentData) ResolvedCard() (*CardData, error) {
 	if d.Card != nil {
@@ -169,7 +169,7 @@ const defaultFormID = "anadolupay-3d-form"
 // PaymentResponse, ödeme başlatma isteğinin sonucudur.
 //
 // Türk banka sanal POS'larında 3D Secure akışı bir GET yönlendirmesi
-// değil, bankanın 3D geçidine yapılan bir HTML form POST'udur — bu
+// değil, bankanın 3D geçidine yapılan bir HTML form POST'udur. Bu
 // yüzden yanıt RedirectURL yerine FormAction ve FormFields taşıyabilir.
 type PaymentResponse struct {
 	Success bool
@@ -200,7 +200,7 @@ type PaymentResponse struct {
 	HTMLContent string
 }
 
-// Method, form gönderim yöntemini döndürür; belirtilmemişse POST.
+// Method, form gönderim yöntemini döndürür. Belirtilmemişse POST.
 func (r PaymentResponse) Method() string {
 	if r.FormMethod == "" {
 		return "POST"
@@ -233,8 +233,8 @@ func (r PaymentResponse) HTMLForm(formID string) string {
 		formID = defaultFormID
 	}
 
-	// Alanlar ada göre sıralanır. Go'da map gezinme sırası rastgeledir;
-	// sıralamadan üretilen HTML her çağrıda farklı çıkar ve bu hem
+	// Alanlar ada göre sıralanır. Go'da map gezinme sırası rastgeledir.
+	// Sıralamadan üretilen HTML her çağrıda farklı çıkar ve bu hem
 	// testleri kırılgan yapar hem de hata ayıklamada iki çıktıyı
 	// karşılaştırmayı imkânsız hâle getirir. Form alanlarının sırası
 	// bankaya gönderim açısından anlamsızdır.
@@ -263,7 +263,7 @@ func (r PaymentResponse) HTMLForm(formID string) string {
 	document.WriteString(`<form id="` + escapedID + `" method="` + html.EscapeString(r.Method()) +
 		`" action="` + html.EscapeString(r.FormAction) + `">`)
 	document.WriteString(inputs.String())
-	// Betik çalışmazsa müşteri elle devam edebilsin: 3D formu
+	// Betik çalışmazsa müşteri elle devam edebilsin. 3D formu
 	// gönderilmezse ödeme sessizce yarıda kalır.
 	document.WriteString(`<noscript><button type="submit">Ödemeye devam et</button></noscript>`)
 	document.WriteString(`</form></body></html>`)

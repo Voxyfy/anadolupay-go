@@ -142,7 +142,7 @@ func TestNewEksikYapilandirma(t *testing.T) {
 	}
 }
 
-// CheckKey formülü: sha256hex(DealerCode + "MK" + Username + "PD" + Password)
+// CheckKey formülü sha256hex(DealerCode + "MK" + Username + "PD" + Password)
 func TestCheckKey(t *testing.T) {
 	gateway, captured := stub(t, func(path string, body map[string]any) map[string]any {
 		return map[string]any{"Data": map[string]any{"Url": "https://moka.example/3d", "CodeForHash": "ABC"}}
@@ -283,7 +283,7 @@ func TestCreatePaymentBaglantiAlinamadi(t *testing.T) {
 	}
 }
 
-// Moka isteği hiç işleyemediyse hata dış zarfta gelir; bu bir banka
+// Moka isteği hiç işleyemediyse hata dış zarfta gelir. Bu bir banka
 // reddi değil.
 func TestDisZarfHatasi(t *testing.T) {
 	gateway, _ := stub(t, func(path string, body map[string]any) map[string]any {
@@ -336,7 +336,7 @@ func TestCreatePaymentNonSecure(t *testing.T) {
 	}
 }
 
-// Banka onayı IsSuccessful alanından okunur; ResultCode "Success" olsa
+// Banka onayı IsSuccessful alanından okunur. ResultCode "Success" olsa
 // bile işlem reddedilmiş olabilir.
 func TestCreatePaymentNonSecureReddi(t *testing.T) {
 	gateway, _ := stub(t, func(path string, body map[string]any) map[string]any {
@@ -373,7 +373,7 @@ func hashOf(code, result string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Ödeme sonucu yalnızca hash'ten okunabilir: T başarılı, F başarısız.
+// Ödeme sonucu yalnızca hash'ten okunabilir. T başarılı, F başarısız.
 func TestVerifyBasarili(t *testing.T) {
 	gateway, captured := stub(t, func(path string, body map[string]any) map[string]any {
 		return map[string]any{}
@@ -400,7 +400,7 @@ func TestVerifyBasarili(t *testing.T) {
 		t.Errorf("PaymentID = %q, beklenen TRX1", response.PaymentID)
 	}
 
-	// Moka provizyonu kendisi tamamlar; ek istek atılmamalı.
+	// Moka provizyonu kendisi tamamlar. Ek istek atılmamalı.
 	if len(captured.all()) != 0 {
 		t.Error("doğrulama için ağ isteği atıldı")
 	}
@@ -444,7 +444,7 @@ func TestVerifyHashUyusmazligi(t *testing.T) {
 	}
 }
 
-// CodeForHash olmadan sonuç okunamaz; sessizce başarısız saymak yerine
+// CodeForHash olmadan sonuç okunamaz. Sessizce başarısız saymak yerine
 // eksik olduğunu söylemek gerekir.
 func TestVerifyCodeForHashZorunlu(t *testing.T) {
 	gateway, _ := stub(t, func(path string, body map[string]any) map[string]any {
@@ -464,7 +464,7 @@ func TestVerifyCodeForHashZorunlu(t *testing.T) {
 	}
 }
 
-// Büyük/küçük harf farkı hash'i bozmamalı: doküman kodun büyük harfli
+// Büyük/küçük harf farkı hash'i bozmamalı. Doküman kodun büyük harfli
 // olmasını şart koşuyor ve sürücü bunu kendisi uyguluyor.
 func TestVerifyKodBuyukHarfeCevrilir(t *testing.T) {
 	gateway, _ := stub(t, func(path string, body map[string]any) map[string]any {
@@ -659,7 +659,7 @@ func TestStatus(t *testing.T) {
 }
 
 // TrxStatus başarısızlık bildiriyorsa işlem tipi ne olursa olsun
-// başarısızdır; iki alan ayrı okunursa başarısız bir ödeme "ödendi"
+// başarısızdır. İki alan ayrı okunursa başarısız bir ödeme "ödendi"
 // görünür.
 func TestStatusTrxStatusOnceliklidir(t *testing.T) {
 	gateway, _ := stub(t, func(path string, body map[string]any) map[string]any {
@@ -734,7 +734,7 @@ func TestStatusBulunamadi(t *testing.T) {
 	}
 }
 
-// BIN sorgusu farklı bir sarmalayıcı bekler; yanlış sarmalayıcıya
+// BIN sorgusu farklı bir sarmalayıcı bekler. Yanlış sarmalayıcıya
 // InvalidRequest döner.
 func TestBinLookupSarmalayici(t *testing.T) {
 	gateway, captured := stub(t, func(path string, body map[string]any) map[string]any {

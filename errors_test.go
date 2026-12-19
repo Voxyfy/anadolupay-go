@@ -34,7 +34,7 @@ func TestHataSiniflari(t *testing.T) {
 }
 
 // Taşıma hataları hem kendi sınıflarına hem ortak ErrTransport
-// sınıfına uymalı: çağıran taraf ayrıntıya inmeden "banka ile
+// sınıfına uymalı. Çağıran taraf ayrıntıya inmeden "banka ile
 // konuşulamadı" durumunu tek koşulla yakalayabilmeli.
 func TestTasimaHatasiSinifHiyerarsisi(t *testing.T) {
 	tests := []struct {
@@ -65,7 +65,7 @@ func TestTasimaHatasiSinifHiyerarsisi(t *testing.T) {
 	}
 }
 
-// Kurtarma davranışının dayandığı ayrım: yeniden denemek güvenli mi,
+// Kurtarma davranışının dayandığı ayrım. Yeniden denemek güvenli mi,
 // yoksa durum sorgusu mu gerekiyor?
 func TestTasimaHatasiKurtarmaIsaretleri(t *testing.T) {
 	tests := []struct {
@@ -173,7 +173,7 @@ func TestHataBaglamiPaketAlanlariniKorur(t *testing.T) {
 	}
 }
 
-// Gövde hata bağlamına sınırsız yazılmamalı: log hacmini şişirir ve
+// Gövde hata bağlamına sınırsız yazılmamalı. Log hacmini şişirir ve
 // gövdede kart verisi bulunabilir.
 func TestHataGovdesiKisaltilir(t *testing.T) {
 	long := ""

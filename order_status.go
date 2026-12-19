@@ -29,8 +29,8 @@ const (
 // MapStatus, sağlayıcının durum kodunu paketin ortak durumuna çevirir.
 //
 // Tanınmayan kodlar [StatusUnknown] döner. Bilinmeyen bir kodu sessizce
-// "başarılı" saymak, ödeme yolunda yapılabilecek en pahalı hatadır;
-// bilinmediğini söylemek doğru davranıştır.
+// "başarılı" saymak, ödeme yolunda yapılabilecek en pahalı hatadır.
+// Bilinmediğini söylemek doğru davranıştır.
 //
 // Sağlayıcıların durum sözlükleri sürücüleri taşındıkça eklenecektir.
 func MapStatus(code string, dictionary map[string]OrderStatus) OrderStatus {

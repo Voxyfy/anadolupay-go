@@ -1,10 +1,10 @@
 // Package iyzico, iyzico ödeme geçidi sürücüsünü sunar.
 //
 // Bankaların aksine iyzico 3D Secure adımında form alanları değil,
-// base64 kodlanmış hazır bir HTML sayfası döner; sürücü onu çözer ve
+// base64 kodlanmış hazır bir HTML sayfası döner. Sürücü onu çözer ve
 // [anadolupay.PaymentResponse.HTMLContent] alanında verir.
 //
-// Her yanıt ve geri dönüş imzayla doğrulanır; imza eşleşmezse
+// Her yanıt ve geri dönüş imzayla doğrulanır. İmza eşleşmezse
 // [anadolupay.ErrInvalidSignature] sınıfında hata döner.
 package iyzico
 
@@ -23,7 +23,7 @@ import (
 
 // Sürücünün uyduğu sözleşmeler derleme zamanında denetlenir.
 //
-// iyzico iptal (Canceller) sunmaz: iptal ile iade ayrı işlemlerdir ve
+// iyzico iptal (Canceller) sunmaz. İptal ile iade ayrı işlemlerdir ve
 // iyzico yalnızca iade ucu verir.
 var (
 	_ anadolupay.Gateway            = (*Gateway)(nil)
@@ -44,7 +44,7 @@ type Config struct {
 	APIKey    string
 	SecretKey string
 
-	// Timeout, istek zaman aşımıdır; verilmezse 30 saniye.
+	// Timeout, istek zaman aşımıdır. Verilmezse 30 saniye.
 	Timeout time.Duration
 
 	// HTTPClient verilirse istekler bu istemciyle atılır. Testlerde
@@ -59,18 +59,18 @@ type Config struct {
 	// DisableSignatureValidation, imza doğrulamasını kapatır.
 	//
 	// Sıfır değeri (false) doğrulamanın açık olduğu güvenli durumdur.
-	// Yalnızca imzayı taklit edemeyen bir test kurulumunda açılmalı:
-	// kapatıldığında sahte bir geri dönüş bildirimini gerçeğinden
+	// Yalnızca imzayı taklit edemeyen bir test kurulumunda açılmalı.
+	// Kapatıldığında sahte bir geri dönüş bildirimini gerçeğinden
 	// ayırmanın yolu kalmaz.
 	DisableSignatureValidation bool
 
-	// WebhookSignatureHeader, webhook imzasının okunacağı başlıktır;
-	// verilmezse x-iyz-signature-v3.
+	// WebhookSignatureHeader, webhook imzasının okunacağı başlıktır.
+	// Verilmezse x-iyz-signature-v3.
 	WebhookSignatureHeader string
 
 	// DefaultCallbackURL, CreatePaymentData.SuccessURL verilmediğinde
 	// kullanılacak 3DS dönüş adresidir. Paketin diğer sürücüleri bu
-	// adresi SuccessURL olarak alır; iyzico onu callbackUrl adıyla
+	// adresi SuccessURL olarak alır. iyzico onu callbackUrl adıyla
 	// bekler.
 	DefaultCallbackURL string
 }
@@ -83,7 +83,7 @@ type Gateway struct {
 }
 
 // New, yapılandırmadan bir iyzico geçidi üretir. Zorunlu alanlardan
-// biri eksikse hata döner: eksik kimlik bilgisiyle kurulan bir geçit
+// biri eksikse hata döner. Eksik kimlik bilgisiyle kurulan bir geçit
 // ilk ödemede anlaşılmaz bir yetkilendirme hatasıyla başarısız olur.
 func New(config Config) (*Gateway, error) {
 	missing := make([]string, 0, 3)
@@ -129,7 +129,7 @@ func New(config Config) (*Gateway, error) {
 }
 
 // CreatePayment, 3DS ödemeyi başlatır. Dönen yanıtın HTMLContent alanı
-// doğrudan tarayıcıya basılabilir; [anadolupay.PaymentResponse.HTMLForm]
+// doğrudan tarayıcıya basılabilir. [anadolupay.PaymentResponse.HTMLForm]
 // bunu yapar.
 func (g *Gateway) CreatePayment(
 	ctx context.Context,
@@ -200,7 +200,7 @@ func (g *Gateway) Verify(
 // verifyCallback, 3DS yönlendirme dönüşünü doğrular ve provizyonu
 // tamamlar.
 //
-// İki adım da gereklidir: doğrulamanın geçmesi paranın çekildiği
+// İki adım da gereklidir. Doğrulamanın geçmesi paranın çekildiği
 // anlamına gelmez, provizyon ayrıca reddedilebilir.
 func (g *Gateway) verifyCallback(
 	ctx context.Context,
@@ -279,13 +279,13 @@ func (g *Gateway) verifyWebhook(
 // Refund, tam veya kısmi iade yapar.
 //
 // iyzico'da tutar her zaman zorunludur. Paketin diğer sürücülerinde
-// tutarı boş bırakmak "tamamını iade et" demektir; iyzico'da böyle bir
+// tutarı boş bırakmak "tamamını iade et" demektir. iyzico'da böyle bir
 // uç yoktur ve price gönderilmezse istek reddedilir. Sözleşmeyi
 // bozmamak için tutar verilmediğinde ödemenin tahsil edilen tutarı
 // sorgulanıp o gönderilir.
 //
 // Kısmi iade yapılmış bir ödemede bu tutar kalan bakiyeden büyük
-// olabilir ve iyzico işlemi reddeder. Bu bilinçli bir tercih: fazla
+// olabilir ve iyzico işlemi reddeder. Bu bilinçli bir tercih. Fazla
 // iade etmektense hata vermek doğrudur. Böyle bir ödemede tutarı açıkça
 // verin.
 func (g *Gateway) Refund(
@@ -388,7 +388,7 @@ func (g *Gateway) paidPriceOf(ctx context.Context, paymentID string) (string, st
 // Status, ödeme durumunu sorgular.
 //
 // iyzico sorguyu sipariş numarasıyla ya da kendi ödeme numarasıyla
-// yapabilir; ikincisi için options["paymentId"] geçilir.
+// yapabilir. İkincisi için options["paymentId"] geçilir.
 func (g *Gateway) Status(
 	ctx context.Context,
 	orderID string,
@@ -485,7 +485,7 @@ func (g *Gateway) BinLookup(
 }
 
 // InstallmentOptions, taksit seçeneklerini sorgular. bin boş
-// bırakılabilir; verildiğinde iyzico karta özel oranları döndürür.
+// bırakılabilir. Verildiğinde iyzico karta özel oranları döndürür.
 func (g *Gateway) InstallmentOptions(
 	ctx context.Context,
 	amount anadolupay.Money,
@@ -583,7 +583,7 @@ func errorMessageOf(response map[string]any, fallback string) string {
 }
 
 // decode3DSHTML, threeDSHtmlContent alanını çözer. Alan base64
-// kodlanmış bir HTML belgesidir; çözülemezse boş dizgi döner ve ham
+// kodlanmış bir HTML belgesidir. Çözülemezse boş dizgi döner ve ham
 // yanıt Raw içinde korunduğu için veri kaybolmaz.
 func decode3DSHTML(response map[string]any) string {
 	encoded := anadolupay.MapString(response, "threeDSHtmlContent")

@@ -9,12 +9,12 @@ import (
 // Money, bir para tutarını taşır.
 //
 // Tutar her zaman kuruş cinsinden int64'tür. Ödeme yolunda kayan nokta
-// aritmetiği yapılmaz: 0.1 + 0.2 != 0.3 olduğu için kayan noktayla
+// aritmetiği yapılmaz. 0.1 + 0.2 != 0.3 olduğu için kayan noktayla
 // hesaplanan bir tutar, imzaya giren dizgiyi bir kuruş kaydırabilir ve
 // banka işlemi reddeder.
 //
-// Bankalar aynı tutarı üç ayrı biçimde ister; bu yüzden üç ayrı
-// biçimlendirici vardır:
+// Bankalar aynı tutarı üç ayrı biçimde ister. Bu yüzden üç ayrı
+// biçimlendirici vardır.
 //
 //	19990 kuruş → MinorUnitsString() => "19990"  (Garanti, PosNet, Kuveyt Türk)
 //	              DecimalString()    => "199.90" (Akbank POS, PayFlex, iyzico)
@@ -22,7 +22,7 @@ import (
 //
 // Alanları dışa kapalı olduğu için Money değişmezdir ve karşılaştırma
 // operatörüyle (==) doğrudan kıyaslanabilir. Sıfır değeri (Money{})
-// para birimi taşımaz; bu yüzden tutarlar yapıcılardan üretilmelidir.
+// para birimi taşımaz. Bu yüzden tutarlar yapıcılardan üretilmelidir.
 type Money struct {
 	minorUnits int64
 	currency   string
@@ -32,7 +32,7 @@ type Money struct {
 var decimalPattern = regexp.MustCompile(`^-?\d+(\.\d+)?$`)
 
 // FromMinorUnits, kuruş cinsinden tam sayıdan tutar üretir. Kesinlik
-// kaybı olmayan tek yol budur; mümkün olan her yerde bu tercih edilmeli.
+// kaybı olmayan tek yol budur. Mümkün olan her yerde bu tercih edilmeli.
 func FromMinorUnits(minorUnits int64, currency string) Money {
 	return Money{minorUnits: minorUnits, currency: normalizeCurrency(currency)}
 }
@@ -40,8 +40,8 @@ func FromMinorUnits(minorUnits int64, currency string) Money {
 // ParseDecimal, ondalıklı bir tutar dizgisinden ("199.90", "199,90")
 // tutar üretir.
 //
-// Çevrim kayan nokta üzerinden değil, tam sayı üzerinden yapılır:
-// dizgi tam ve ondalık kısmına ayrılır, ondalık kısım iki haneye
+// Çevrim kayan nokta üzerinden değil, tam sayı üzerinden yapılır.
+// Dizgi tam ve ondalık kısmına ayrılır, ondalık kısım iki haneye
 // yuvarlanır. Böylece "199.90" her zaman tam olarak 19990 kuruş olur.
 func ParseDecimal(amount, currency string) (Money, error) {
 	cleaned := strings.ReplaceAll(strings.TrimSpace(amount), ",", ".")
@@ -80,7 +80,7 @@ func ParseDecimal(amount, currency string) (Money, error) {
 //
 // Kayan noktanın ikili gösterim artığı kuruşa taşmasın diye iki
 // ondalık haneye yuvarlanır. Yine de bu yol kesinlik garantisi
-// vermez — tutar bir dizgiden ya da tam sayıdan geliyorsa
+// vermez. Tutar bir dizgiden ya da tam sayıdan geliyorsa
 // [ParseDecimal] veya [FromMinorUnits] kullanılmalıdır.
 func FromFloat(amount float64, currency string) Money {
 	minorUnits := int64(amount*100 + copysignHalf(amount))
@@ -94,7 +94,7 @@ func (m Money) MinorUnits() int64 { return m.minorUnits }
 // Currency, alfabetik para birimi kodunu döndürür.
 func (m Money) Currency() string { return m.currency }
 
-// DecimalString, sabit iki ondalıklı gösterimi döndürür: "199.90".
+// DecimalString, sabit iki ondalıklı gösterimi döndürür. "199.90".
 func (m Money) DecimalString() string {
 	sign := ""
 	absolute := m.minorUnits
@@ -108,11 +108,11 @@ func (m Money) DecimalString() string {
 		leftPad(strconv.FormatInt(absolute%100, 10), 2)
 }
 
-// NaturalString, NestPay ve PayFor'un beklediği doğal biçimi döndürür:
-// "199.9", "100" — gereksiz sondaki sıfırlar atılır.
+// NaturalString, NestPay ve PayFor'un beklediği doğal biçimi döndürür.
+// "199.9", "100". Gereksiz sondaki sıfırlar atılır.
 //
 // İmza bu dizgiden hesaplandığı için biçimin birebir korunması
-// zorunludur: "199.90" gönderilen bir yerde "199.9" beklenmesi hash'i
+// zorunludur. "199.90" gönderilen bir yerde "199.9" beklenmesi hash'i
 // bozar ve işlem reddedilir.
 func (m Money) NaturalString() string {
 	decimal := m.DecimalString()
@@ -123,12 +123,12 @@ func (m Money) NaturalString() string {
 	return trimmed
 }
 
-// MinorUnitsString, kuruş cinsinden tutarın dizgi hâlini döndürür: "19990".
+// MinorUnitsString, kuruş cinsinden tutarın dizgi hâlini döndürür. "19990".
 func (m Money) MinorUnitsString() string {
 	return strconv.FormatInt(m.minorUnits, 10)
 }
 
-// NumericCurrency, para biriminin sayısal ISO 4217 kodunu döndürür: "949".
+// NumericCurrency, para biriminin sayısal ISO 4217 kodunu döndürür. "949".
 func (m Money) NumericCurrency() (string, error) {
 	return CurrencyNumeric(m.currency)
 }
@@ -141,7 +141,7 @@ func (m Money) WithAmount(minorUnits int64) Money {
 // IsZero, tutarın sıfır olup olmadığını bildirir.
 func (m Money) IsZero() bool { return m.minorUnits == 0 }
 
-// String, tutarı insan okur biçimde döndürür: "199.90 TRY".
+// String, tutarı insan okur biçimde döndürür. "199.90 TRY".
 func (m Money) String() string {
 	if m.currency == "" {
 		return m.DecimalString()
@@ -160,7 +160,7 @@ func centsFromFraction(fraction string) (cents, carry int64) {
 	padded := fraction + "00"
 	value, _ := strconv.ParseInt(padded[:2], 10, 64)
 
-	// Üçüncü hane yuvarlama kararını verir; yarım yukarı yuvarlanır.
+	// Üçüncü hane yuvarlama kararını verir. Yarım yukarı yuvarlanır.
 	if len(fraction) > 2 && fraction[2] >= '5' {
 		value++
 	}
@@ -172,7 +172,7 @@ func centsFromFraction(fraction string) (cents, carry int64) {
 	return value, 0
 }
 
-// copysignHalf, yuvarlama için işarete uygun 0.5 döndürür; kesme
+// copysignHalf, yuvarlama için işarete uygun 0.5 döndürür. Kesme
 // (int64 dönüşümü) sıfıra doğru yaptığı için negatif tutarlarda da
 // yarım yukarı yuvarlama korunur.
 func copysignHalf(value float64) float64 {

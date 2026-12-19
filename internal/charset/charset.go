@@ -1,18 +1,18 @@
 // Package charset, banka sanal POS'larının kullandığı karakter
 // kodlamalarını çevirir.
 //
-// Paket internal altındadır: tüketiciye açılmaz, dolayısıyla API
+// Paket internal altındadır. Tüketiciye açılmaz, dolayısıyla API
 // taahhüdü doğurmaz.
 //
 // # Neden elle yazıldı
 //
 // Bu çeviri golang.org/x/text/encoding/charmap ile de yapılabilirdi. İki
-// nedenle yapılmadı: paketin sıfır bağımlılıklı olması bilinçli bir
+// nedenle yapılmadı. Paketin sıfır bağımlılıklı olması bilinçli bir
 // karar (para taşıyan bir kütüphanede bağımlılık yüzeyi risktir) ve
 // x/text'in güncel sürümleri go.mod'da Go 1.25 gerektirerek bu
 // kısıtlamayı paketin bütün tüketicilerine yayıyor.
 //
-// Karşılığında ödenen bedel küçük: ISO-8859-9 tek baytlık bir
+// Karşılığında ödenen bedel küçük. ISO-8859-9 tek baytlık bir
 // kodlamadır ve ISO-8859-1'den yalnızca altı konumda ayrılır. Tablonun
 // doğruluğu x/text'e karşı 256 baytın tamamında karşılaştırılarak
 // doğrulandı.
@@ -34,8 +34,8 @@ const (
 	// Latin1, Batı Avrupa kodlamasıdır. BOA tabanlı bankalar (Kuveyt
 	// Türk, Vakıf Katılım) gövdeyi bu kodlamada bekler.
 	//
-	// Türkçe harfleri taşımaz: Latin-1'de Ğ, İ, Ş yoktur. Bankanın
-	// beklediği kodlama bu olduğu için değiştirilmiyor; o karakterler
+	// Türkçe harfleri taşımaz. Latin-1'de Ğ, İ, Ş yoktur. Bankanın
+	// beklediği kodlama bu olduğu için değiştirilmiyor. O karakterler
 	// ikame edilir.
 	Latin1 = "ISO-8859-1"
 )
@@ -70,7 +70,7 @@ var latin1Replaced = map[rune]bool{
 
 // substitute, kodlanamayan karakterin yerine yazılan bayttır.
 //
-// Hata döndürmek yerine ikame edilmesi bilinçli: bir müşteri adında
+// Hata döndürmek yerine ikame edilmesi bilinçli. Bir müşteri adında
 // beklenmeyen bir karakter bulunması ödemenin tamamen reddedilmesine
 // değil, o karakterin okunamaz görünmesine yol açmalı.
 const substitute = '?'
@@ -130,7 +130,7 @@ func Encode(text, encoding string) []byte {
 // Decode, baytları verilen kodlamada metne çevirir.
 //
 // UTF-8 girdide geçersiz bayt dizileri Unicode değiştirme karakterine
-// dönüşür; bankanın yanıtını çözümlenemedi diye tamamen atmak yerine
+// dönüşür. Bankanın yanıtını çözümlenemedi diye tamamen atmak yerine
 // okunabilir kısmını korumak doğrudur.
 func Decode(data []byte, encoding string) string {
 	switch normalize(encoding) {
@@ -165,7 +165,7 @@ func Decode(data []byte, encoding string) string {
 }
 
 // encodeLatin1, metni ISO-8859-1 baytlarına çevirir. Bu kodlamada bayt
-// değeri Unicode kod noktasına eşittir; aralık dışındaki karakterler
+// değeri Unicode kod noktasına eşittir. Aralık dışındaki karakterler
 // ikame edilir.
 func encodeLatin1(text string) []byte {
 	encoded := make([]byte, 0, len(text))

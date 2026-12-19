@@ -55,7 +55,7 @@ func TestMakeOrderNumberOrtamDegiskeni(t *testing.T) {
 	}
 }
 
-// Seçeneğin "verilmedi" ile "boş verildi" ayrımı: WithOrderPrefix("")
+// Seçeneğin "verilmedi" ile "boş verildi" ayrımı WithOrderPrefix("")
 // ortam değişkenini bilinçli olarak devre dışı bırakır.
 func TestMakeOrderNumberBosOnEkOrtamDegiskeniniEzer(t *testing.T) {
 	t.Setenv(envOrderPrefix, "ENV-")
@@ -96,8 +96,8 @@ func TestMakeOrderNumberCokKisaUzunluk(t *testing.T) {
 	}
 }
 
-// Sayıya çevrilemeyen ortam değişkeni sessizce varsayılana düşmez:
-// yanlış yazılmış bir değerin fark edilmesi gerekir.
+// Sayıya çevrilemeyen ortam değişkeni sessizce varsayılana düşmez.
+// Yanlış yazılmış bir değerin fark edilmesi gerekir.
 func TestMakeOrderNumberBozukOrtamUzunlugu(t *testing.T) {
 	t.Setenv(envOrderLength, "abc")
 
@@ -107,7 +107,7 @@ func TestMakeOrderNumberBozukOrtamUzunlugu(t *testing.T) {
 }
 
 // Sipariş numarası bankada kalıcı bir anahtardır ve çakışması işlemin
-// reddedilmesine yol açar; üretimin gerçekten dağıldığını doğruluyoruz.
+// reddedilmesine yol açar. Üretimin gerçekten dağıldığını doğruluyoruz.
 func TestMakeOrderNumberCakismiyor(t *testing.T) {
 	const count = 5000
 

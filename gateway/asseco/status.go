@@ -27,7 +27,7 @@ var orderStatusKeys = []string{
 //
 // NestPay durumu doğrudan bir alanda değil, Extra düğümündeki
 // ORDERSTATUS alanında bildirir ve bu alan kurulumdan kuruluma iki
-// farklı biçimde gelir: ya tek harflik bir durum kodu, ya da
+// farklı biçimde gelir. Ya tek harflik bir durum kodu, ya da
 // "ORD_ID:… TRANS_STAT:… AUTH_CODE:…" biçiminde birleşik bir dizgi.
 func (g *Gateway) Status(
 	ctx context.Context,
@@ -50,12 +50,12 @@ func (g *Gateway) Status(
 	raw := driver.Pick(extraFields, "ORDERSTATUS")
 
 	// Alanın birleşik olup olmadığı içeriğine değil biçimine göre
-	// belirlenir: sipariş bulunamadığında birleşik alan gelir ama içi
+	// belirlenir. Sipariş bulunamadığında birleşik alan gelir ama içi
 	// boştur. Ham dizgiye düşülürse o boş şablon durum kodu sanılır.
 	compound := strings.Contains(raw, ":")
 
-	// Çözümlenen alanlar Extra'nın kendi alanlarıyla birleştirilir;
-	// çakışmada Extra öncelikli. Böylece aramalar hem birleşik hem düz
+	// Çözümlenen alanlar Extra'nın kendi alanlarıyla birleştirilir.
+	// Çakışmada Extra öncelikli. Böylece aramalar hem birleşik hem düz
 	// gelen kurulumlarda çalışır.
 	merged := parseOrderStatus(raw)
 	for key, value := range extraFields {
@@ -73,7 +73,7 @@ func (g *Gateway) Status(
 		}
 	}
 
-	// Sipariş yoksa banka tüm alanları boş döndürür; ORDERSTATUS alanı
+	// Sipariş yoksa banka tüm alanları boş döndürür. ORDERSTATUS alanı
 	// dolu görünse bile içi boştur.
 	if code == "" {
 		return anadolupay.StatusNotFound(orderID, response), nil
@@ -89,9 +89,9 @@ func (g *Gateway) Status(
 		Raw:             response,
 	}
 
-	// Sorgu yanıtında maskeli kart Extra.PAN alanındadır; ödeme
+	// Sorgu yanıtında maskeli kart Extra.PAN alanındadır. Ödeme
 	// yanıtlarındaki MaskedPan sorguda gelmez. Kart bankanın döndürdüğü
-	// biçimde bırakılır — NestPay araya boşluk koyuyor
+	// biçimde bırakılır. NestPay araya boşluk koyuyor
 	// ("5571 13** **** 5575") ve sıkıştırmak veriyi uydurmak olurdu.
 	result.MaskedCardNumber = pickFrom(merged, "PAN")
 	if result.MaskedCardNumber == "" {
@@ -107,10 +107,10 @@ func (g *Gateway) Status(
 
 // statusAmount, sorgu yanıtındaki tutarı okur.
 //
-// Birleşik alandaki tutarlar kuruş cinsindendir; düz gelen
+// Birleşik alandaki tutarlar kuruş cinsindendir. Düz gelen
 // Extra.ORIG_TRANS_AMT ise ondalıktır. Gerçek terminalde 100,00 TL'lik
-// bir ödeme birleşik alanda ORIG_TRANS_AMT:10000 olarak döndü —
-// ondalık sayılırsa tutar yüz kat büyük raporlanır.
+// bir ödeme birleşik alanda ORIG_TRANS_AMT:10000 olarak döndü.
+// Ondalık sayılırsa tutar yüz kat büyük raporlanır.
 func statusAmount(merged map[string]string, compound bool) *anadolupay.Money {
 	if compound {
 		value := pickFrom(merged, "ORIG_TRANS_AMT", "CAPTURE_AMT")
@@ -143,15 +143,15 @@ func statusAmount(merged map[string]string, compound bool) *anadolupay.Money {
 
 // parseOrderStatus, birleşik ORDERSTATUS alanını ayrıştırır.
 //
-// Banka alanı şu biçimde döndürür:
+// Banka alanı şu biçimde döndürür.
 //
 //	ORD_ID:ODM-1 CHARGE_TYPE_CD:S ORIG_TRANS_AMT:10000 TRANS_STAT:A …
 //
 // Değerler boşluk içerebildiği için (tarihler) ayrıştırma bilinen
-// anahtarların konumlarına göre yapılır: her anahtarın değeri, bir
+// anahtarların konumlarına göre yapılır. Her anahtarın değeri, bir
 // sonraki anahtarın başladığı yere kadar uzanır.
 //
-// Düzenli ifadeyle ileriye bakış (lookahead) kullanılmaz; Go'nun RE2
+// Düzenli ifadeyle ileriye bakış (lookahead) kullanılmaz. Go'nun RE2
 // motoru desteklemez.
 func parseOrderStatus(value string) map[string]string {
 	parsed := map[string]string{}
@@ -180,7 +180,7 @@ func parseOrderStatus(value string) map[string]string {
 
 			absolute := offset + index
 
-			// Anahtar bir sözcük başında olmalı; aksi hâlde "CAPTURE_AMT"
+			// Anahtar bir sözcük başında olmalı. Aksi hâlde "CAPTURE_AMT"
 			// içindeki "AMT" gibi parçalar anahtar sanılır.
 			if absolute == 0 || value[absolute-1] == ' ' || value[absolute-1] == '\t' {
 				markers = append(markers, marker{

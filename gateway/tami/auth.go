@@ -13,7 +13,7 @@ import (
 
 const driverName = "tami"
 
-// authToken, PG-Auth-Token başlığını üretir:
+// authToken, PG-Auth-Token başlığını üretir.
 //
 //	"merchantNumber:terminalNumber:hash"
 //	hash = base64(sha256(merchantNumber + terminalNumber + secretKey))
@@ -26,12 +26,12 @@ func (g *Gateway) authToken() string {
 
 // securityHash, gövdeye eklenecek imzayı üretir.
 //
-// İmza HS512 ile imzalanmış bir JWT'dir (JWS compact serileştirme):
-// başlık {"alg":"HS512","typ":"JWT","kid":<anahtar kimliği>}, yük
+// İmza HS512 ile imzalanmış bir JWT'dir (JWS compact serileştirme).
+// Başlık {"alg":"HS512","typ":"JWT","kid":<anahtar kimliği>}, yük
 // gövdenin bu alan hariç JSON'u, anahtar da üye işyeri panelinden alınan
 // JWK "k" değeridir.
 //
-// Yükün anahtar sırası imzayı bozmaz: doğrulayan taraf yükü token'ın
+// Yükün anahtar sırası imzayı bozmaz. Doğrulayan taraf yükü token'ın
 // kendi baytlarından çözer ve imzayı o baytlar üzerinden denetler.
 func (g *Gateway) securityHash(body map[string]any) (string, error) {
 	header, err := json.Marshal(map[string]any{
@@ -64,7 +64,7 @@ func (g *Gateway) securityHash(body map[string]any) (string, error) {
 
 // decodeJWKKey, JWK "k" değerini ham bayta çevirir.
 //
-// JWK base64url kullanır ve dolgu (padding) taşımaz; yine de panelden
+// JWK base64url kullanır ve dolgu (padding) taşımaz. Yine de panelden
 // dolgulu kopyalanmış bir değeri reddetmemek için dolgulu biçim de
 // denenir.
 func decodeJWKKey(value string) ([]byte, error) {
@@ -85,9 +85,9 @@ func decodeJWKKey(value string) ([]byte, error) {
 
 // callbackHash, 3D dönüşünün imzasını hesaplar.
 //
-// UYARI: Tami'nin kendi dokümantasyonu bu formülü vermiyor. Alan sırası
+// Tami'nin kendi dokümantasyonu bu formülü vermiyor. Alan sırası
 // ve anahtarın PG-Auth-Token'daki secretKey olduğu bağımsız bir
-// kaynaktan çıkarıldı; Tami'nin resmî onayı değil ve gerçek bir
+// kaynaktan çıkarıldı. Tami'nin resmî onayı değil ve gerçek bir
 // sandbox'a karşı ölçülmedi. Doğrulama Config ile kapatılabilir.
 func callbackHash(secretKey string, fields []string) string {
 	mac := hmac.New(sha256.New, []byte(secretKey))

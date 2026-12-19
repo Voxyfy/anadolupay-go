@@ -29,7 +29,7 @@ func TestCurrencyAlphabetic(t *testing.T) {
 		"949": "TRY",
 		"840": "USD",
 		"036": "AUD",
-		// Baştaki sıfırlar önemsizdir: bazı bankalar kodu sıfırla
+		// Baştaki sıfırlar önemsizdir. Bazı bankalar kodu sıfırla
 		// doldurarak gönderir.
 		"0949": "TRY",
 		"36":   "AUD",
@@ -42,7 +42,7 @@ func TestCurrencyAlphabetic(t *testing.T) {
 	}
 }
 
-// Tanınmayan kod hata üretmez: başarılı bir ödemeyi eşleme hatası
+// Tanınmayan kod hata üretmez. Başarılı bir ödemeyi eşleme hatası
 // yüzünden kaybetmemek için girdi olduğu gibi taşınır.
 func TestCurrencyAlphabeticTaninmayanKod(t *testing.T) {
 	for _, input := range []string{"999", "", "abc", "000"} {

@@ -1,10 +1,10 @@
 // Package fake, ağ çağrısı yapmayan bir ödeme geçidi sunar.
 //
 // Gerçek istek atmadan akışı denemek için kullanılır. Yaptığı işlemleri
-// bellekte tutar: ödeyip sonra durum sorarsanız gerçekten "paid" döner,
+// bellekte tutar. Ödeyip sonra durum sorarsanız gerçekten "paid" döner,
 // iade ederseniz "refunded" olur.
 //
-// Paketin ilk sürücüsü olarak seçilmesinin nedeni budur — ağ çağrısı
+// Paketin ilk sürücüsü olarak seçilmesinin nedeni budur. Ağ çağrısı
 // yapmadığı için hem mimarinin (veri yapıları, arayüzler, yetenek
 // tespiti) doğru kurulduğunu kanıtlar hem de gerçek bir banka kimliği
 // gerektirmez.
@@ -18,7 +18,7 @@ import (
 	"github.com/Voxyfy/anadolupay-go"
 )
 
-// Geçidin uyduğu sözleşmeler derleme zamanında denetlenir: bir arayüz
+// Geçidin uyduğu sözleşmeler derleme zamanında denetlenir. Bir arayüz
 // değiştiğinde hata testte değil derlemede çıkar.
 var (
 	_ anadolupay.Gateway       = (*Gateway)(nil)
@@ -33,7 +33,7 @@ type Approver func(data anadolupay.CreatePaymentData) bool
 type Option func(*Gateway)
 
 // WithApprover, her ödeme için kararı verecek işlevi belirler.
-// Testlerde belirli siparişleri başarısız kılmanın yolu budur:
+// Testlerde belirli siparişleri başarısız kılmanın yolu budur.
 //
 //	fake.New(fake.WithApprover(func(d anadolupay.CreatePaymentData) bool {
 //		return d.Amount.MinorUnits() < 100_000
@@ -45,8 +45,8 @@ func WithApprover(approver Approver) Option {
 // WithSuccessRate, her işlemin başarılı sayılma olasılığını belirler
 // (0-1 arası).
 //
-// Bu seçenek rastgeleliğe dayandığı için testleri kırılgan yapar;
-// belirli bir sonucu garantilemek gerektiğinde [WithApprover]
+// Bu seçenek rastgeleliğe dayandığı için testleri kırılgan yapar.
+// Belirli bir sonucu garantilemek gerektiğinde [WithApprover]
 // kullanılmalıdır. Varsayılan davranış (seçeneksiz) her işlemi
 // başarılı saymaktır ve rastgelelik içermez.
 func WithSuccessRate(rate float64) Option {
@@ -224,7 +224,7 @@ func (g *Gateway) Snapshot() map[string]anadolupay.OrderStatus {
 	return snapshot
 }
 
-// settle, iade ve iptalin ortak gövdesidir: her ikisi de yalnızca
+// settle, iade ve iptalin ortak gövdesidir. Her ikisi de yalnızca
 // ödenmiş bir işlem üzerinde yapılabilir.
 func (g *Gateway) settle(
 	ctx context.Context,

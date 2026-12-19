@@ -22,7 +22,7 @@ func TestLooksLikeCardNumber(t *testing.T) {
 	}
 
 	// Uzun sipariş numaraları, tutarlar ve zaman damgaları da uzun sayı
-	// dizileridir; Luhn denetimi bu yanlış pozitifleri eler.
+	// dizileridir. Luhn denetimi bu yanlış pozitifleri eler.
 	invalid := []string{
 		"",
 		"1234567890123",
@@ -69,7 +69,7 @@ func TestScrubField(t *testing.T) {
 		{"merchantpassword", "gizli", Redacted},
 		{"api_key", "anahtar", Redacted},
 		{"pan", "4111111111111111", "411111******1111"},
-		// PAN alanında Luhn geçmese bile maskelenir: hatalı girilmiş bir
+		// PAN alanında Luhn geçmese bile maskelenir. Hatalı girilmiş bir
 		// numara da kart verisidir.
 		{"card_number", "1234567890123", "123456***0123"},
 		{"aciklama", "4111111111111111", "411111******1111"},
@@ -138,7 +138,7 @@ func TestScrubMapIcIce(t *testing.T) {
 		t.Errorf("sipariş numarası değişti: %v", scrubbed["orderId"])
 	}
 
-	// Sayısal tutar bilimsel gösterime kaymamalı: bu dizgi imzaya girer.
+	// Sayısal tutar bilimsel gösterime kaymamalı. Bu dizgi imzaya girer.
 	if scrubbed["amount"] != "199.9" {
 		t.Errorf("tutar = %v, beklenen 199.9", scrubbed["amount"])
 	}
@@ -171,7 +171,7 @@ func TestScrubBodyXML(t *testing.T) {
 		t.Errorf("CVV gizlenmedi: %s", scrubbed)
 	}
 
-	// Etiket adları korunmalı: gövdenin yapısı bozulmamalı.
+	// Etiket adları korunmalı. Gövdenin yapısı bozulmamalı.
 	if !strings.Contains(scrubbed, "<Password>"+Redacted+"</Password>") {
 		t.Errorf("etiket yapısı bozuldu: %s", scrubbed)
 	}
@@ -181,8 +181,8 @@ func TestScrubBodyXML(t *testing.T) {
 	}
 }
 
-// Açılış ve kapanış etiketi uyuşmayan bir düğüm geçerli XML değildir;
-// etiketi yeniden kurmak gövdeyi bozacağından dokunulmaz.
+// Açılış ve kapanış etiketi uyuşmayan bir düğüm geçerli XML değildir.
+// Etiketi yeniden kurmak gövdeyi bozacağından dokunulmaz.
 func TestScrubBodyUyusmayanEtiket(t *testing.T) {
 	body := `<cvv>123</password>`
 
@@ -230,8 +230,8 @@ func TestScrubBodyFormEncoded(t *testing.T) {
 	}
 }
 
-// Sipariş numarası ve zaman damgası gibi uzun sayılar maskelenmemeli;
-// aksi hâlde log kayıtları hata ayıklama için işe yaramaz hâle gelir.
+// Sipariş numarası ve zaman damgası gibi uzun sayılar maskelenmemeli.
+// Aksi hâlde log kayıtları hata ayıklama için işe yaramaz hâle gelir.
 func TestScrubBodyYanlisPozitifUretmez(t *testing.T) {
 	body := "oid=1234567890123&ts=1700000000000&total=1999000"
 
@@ -246,7 +246,7 @@ func TestScrubBodyBos(t *testing.T) {
 	}
 }
 
-// Çağıranın kendi tipleri yansımayla gezilmez; sözleşme bu.
+// Çağıranın kendi tipleri yansımayla gezilmez. Sözleşme bu.
 func TestScrubBilinmeyenTipiDegistirmez(t *testing.T) {
 	type custom struct{ PAN string }
 

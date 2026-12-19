@@ -149,7 +149,7 @@ func TestNewEksikYapilandirma(t *testing.T) {
 	}
 }
 
-// ver3 imzası: alanlar büyük/küçük harf duyarsız sıralanır, gizli
+// ver3 imzası. Alanlar büyük/küçük harf duyarsız sıralanır, gizli
 // anahtar sona eklenir, değerler "|" ile birleştirilir.
 func TestVer3Imzasi(t *testing.T) {
 	fields := map[string]any{
@@ -160,7 +160,7 @@ func TestVer3Imzasi(t *testing.T) {
 		"storetype": "3d",
 	}
 
-	// Beklenen imza bağımsız olarak kuruluyor: küçük harfe göre sıralı
+	// Beklenen imza bağımsız olarak kuruluyor. Küçük harfe göre sıralı
 	// alan adları amount, clientid, oid, storetype, TranType.
 	expected := signOf("199.9", "700100000", "ODM-1", "3d", "Auth", testSecretKey)
 
@@ -193,7 +193,7 @@ func TestVer3ImzasiDislananAlanlar(t *testing.T) {
 	}
 }
 
-// Boş alanlar atlanmaz, boş dizgi olarak imzaya girer; atlanırsa her 3D
+// Boş alanlar atlanmaz, boş dizgi olarak imzaya girer. Atlanırsa her 3D
 // dönüşü imza hatası verir.
 func TestVer3ImzasiBosAlanlar(t *testing.T) {
 	withEmpty := map[string]any{"a": "1", "taksit": ""}
@@ -211,7 +211,7 @@ func TestVer3ImzasiBosAlanlar(t *testing.T) {
 	}
 }
 
-// Ayraç karakterleri kaçırılmalı; aksi hâlde içinde "|" bulunan bir
+// Ayraç karakterleri kaçırılmalı. Aksi hâlde içinde "|" bulunan bir
 // değer alan sınırını kaydırır.
 func TestVer3ImzasiKacisKarakterleri(t *testing.T) {
 	if got := escapeHashValue(`a|b`); got != `a\|b` {
@@ -332,7 +332,7 @@ func TestCreatePaymentStoreType(t *testing.T) {
 	}
 }
 
-// 3D Host modelinde kart banka sayfasında toplanır; kart alanları
+// 3D Host modelinde kart banka sayfasında toplanır. Kart alanları
 // forma yazılmamalı.
 func TestCreatePayment3DHostKartsiz(t *testing.T) {
 	gateway := newGateway(t)
@@ -364,7 +364,7 @@ func TestCreatePaymentKartsizReddedilir(t *testing.T) {
 	}
 }
 
-// Hata adresi verilmezse başarı adresine düşülür; NestPay alanı boş
+// Hata adresi verilmezse başarı adresine düşülür. NestPay alanı boş
 // bırakmaya izin vermez.
 func TestCreatePaymentHataAdresiBasariyaDuser(t *testing.T) {
 	gateway := newGateway(t)
@@ -382,7 +382,7 @@ func TestCreatePaymentHataAdresiBasariyaDuser(t *testing.T) {
 	}
 }
 
-// Gövde ISO-8859-9 ile kodlanmalı: Türkçe karakterler tek baytlık
+// Gövde ISO-8859-9 ile kodlanmalı. Türkçe karakterler tek baytlık
 // kalmazsa banka isteği reddeder.
 func TestNonSecureLatin5Kodlamasi(t *testing.T) {
 	gateway, captured := stub(t, func(request map[string]any) string {
@@ -562,7 +562,7 @@ func TestVerify3DSecureProvizyonIster(t *testing.T) {
 	}
 }
 
-// 3D Pay ve 3D Host modellerinde banka provizyonu kendisi yapar; ek
+// 3D Pay ve 3D Host modellerinde banka provizyonu kendisi yapar. Ek
 // istek atılmamalı.
 func TestVerify3DPayProvizyonIstemez(t *testing.T) {
 	for _, store := range []string{"3d_pay", "3d_pay_hosting", "3d_host"} {
@@ -681,7 +681,7 @@ func TestRefund(t *testing.T) {
 	}
 }
 
-// Tutar verilmezse Total alanı hiç gönderilmez; banka bunu tam iade
+// Tutar verilmezse Total alanı hiç gönderilmez. Banka bunu tam iade
 // sayar. Boş gönderilmesi farklı bir şey demek olurdu.
 func TestRefundTutarsiz(t *testing.T) {
 	gateway, captured := stub(t, func(request map[string]any) string {
@@ -777,13 +777,13 @@ func TestStatusBirlesikAlan(t *testing.T) {
 		t.Fatalf("durum ödenmiş olmalıydı: %+v", response)
 	}
 
-	// 100,00 TL kuruş olarak gelir; ondalık sayılırsa yüz kat büyük
+	// 100,00 TL kuruş olarak gelir. Ondalık sayılırsa yüz kat büyük
 	// raporlanır.
 	if response.Amount == nil || response.Amount.MinorUnits() != 10000 {
 		t.Errorf("tutar = %v, beklenen 10000 kuruş", response.Amount)
 	}
 
-	// Değerler boşluk içerebiliyor (tarihler); ayrıştırma bunu
+	// Değerler boşluk içerebiliyor (tarihler). Ayrıştırma bunu
 	// korumalı.
 	if response.TransactionTime != "2026-08-22 13:45:30.123" {
 		t.Errorf("işlem zamanı = %q", response.TransactionTime)
@@ -825,7 +825,7 @@ func TestStatusDuzAlan(t *testing.T) {
 	}
 }
 
-// Sipariş yoksa birleşik alan gelir ama içi boştur; boş şablon durum
+// Sipariş yoksa birleşik alan gelir ama içi boştur. Boş şablon durum
 // kodu sanılmamalı.
 func TestStatusBulunamadi(t *testing.T) {
 	gateway, _ := stub(t, func(request map[string]any) string {

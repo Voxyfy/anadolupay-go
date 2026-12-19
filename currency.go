@@ -10,7 +10,7 @@ import (
 // sayısal kodla bekler (TRY => 949).
 //
 // Tablonun kaynağı paketin kodu değil, data/currencies.json
-// dosyasıdır; aynı dosya PHP ve Node paketlerinde de birebir aynı
+// dosyasıdır. Aynı dosya PHP ve Node paketlerinde de birebir aynı
 // içerikle taşınır ve kanonik hâli
 // github.com/Voxyfy/anadolupay-data deposundadır. Sapması
 // TestParaBirimiVeriUygunlugu tarafından yakalanır.
@@ -47,8 +47,8 @@ func CurrencyNumeric(currency string) (string, error) {
 
 // CurrencyAlphabetic, sayısal ISO 4217 kodunu alfabetik koda çevirir.
 //
-// Bilinmeyen kodlarda hata döndürmez, girdiyi olduğu gibi geri verir:
-// bu çeviri yanıt okuma yolunda kullanılır ve başarılı bir ödemeyi
+// Bilinmeyen kodlarda hata döndürmez, girdiyi olduğu gibi geri verir.
+// Bu çeviri yanıt okuma yolunda kullanılır ve başarılı bir ödemeyi
 // tanınmayan bir para birimi kodu yüzünden kaybetmek, kodu ham hâliyle
 // taşımaktan daha kötüdür.
 func CurrencyAlphabetic(numeric string) string {
@@ -67,7 +67,7 @@ func CurrencyAlphabetic(numeric string) string {
 }
 
 // SupportedCurrencies, desteklenen alfabetik kodları sıralı döndürür.
-// Sıralama, hata mesajlarının çağrıdan çağrıya değişmemesi içindir —
+// Sıralama, hata mesajlarının çağrıdan çağrıya değişmemesi içindir.
 // Go'da map gezinme sırası rastgeledir.
 func SupportedCurrencies() []string {
 	codes := make([]string, 0, len(currencyNumeric))

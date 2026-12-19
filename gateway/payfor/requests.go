@@ -4,7 +4,7 @@ import "encoding/xml"
 
 // PayFor istek gövdeleri (PayforRequest).
 //
-// İşlem başına ayrı struct tanımlanıyor: alan kümesi işleme göre
+// İşlem başına ayrı struct tanımlanıyor. Alan kümesi işleme göre
 // değişiyor ve boş gönderilmesi gereken alanlar ile hiç gönderilmemesi
 // gerekenler tek bir struct'ta ayırt edilemez.
 
@@ -30,7 +30,7 @@ type saleRequest struct {
 }
 
 // provisionRequest, 3D dönüşü sonrası provizyon isteğidir. Kart ve tutar
-// taşımaz: banka işlemi RequestGuid üzerinden bulur.
+// taşımaz. Banka işlemi RequestGuid üzerinden bulur.
 type provisionRequest struct {
 	XMLName     xml.Name `xml:"PayforRequest"`
 	RequestGuid string   `xml:"RequestGuid"`
@@ -51,7 +51,7 @@ type reversalRequest struct {
 	SecureType string   `xml:"SecureType"`
 	TxnType    string   `xml:"TxnType"`
 
-	// PurchAmount tutar verilmediğinde hiç gönderilmez; banka bunu tam
+	// PurchAmount tutar verilmediğinde hiç gönderilmez. Banka bunu tam
 	// iade olarak değerlendirir.
 	PurchAmount string `xml:"PurchAmount,omitempty"`
 

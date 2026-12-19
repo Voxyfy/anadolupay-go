@@ -5,11 +5,11 @@ import "encoding/xml"
 // PayFlex istek gövdeleri.
 //
 // Provizyon, iade, iptal ve kapama istekleri VposRequest kök elemanlı
-// XML'in prmstr form alanı içinde gider; sorgu ayrı bir uca SearchRequest
+// XML'in prmstr form alanı içinde gider. Sorgu ayrı bir uca SearchRequest
 // köküyle gider.
 //
 // İşlem başına ayrı struct tanımlanıyor çünkü alan kümesi işleme göre
-// belirgin biçimde değişiyor: iade isteği terminal numarası taşımıyor,
+// belirgin biçimde değişiyor. İade isteği terminal numarası taşımıyor,
 // provizyon isteği 3D doğrulama alanları taşıyor.
 
 // saleRequest, 3D'siz satış ve ön provizyon isteğidir.
@@ -31,7 +31,7 @@ type saleRequest struct {
 
 // provisionRequest, 3D doğrulaması sonrası provizyon isteğidir.
 //
-// Kart alanları işaretçi değil ama omitempty taşıyor: banka işlemi
+// Kart alanları işaretçi değil ama omitempty taşıyor. Banka işlemi
 // MpiTransactionId üzerinden bulduğu için kart zorunlu değildir ve bazı
 // kurulumlar kart gönderilmesini 1127 ile reddediyor.
 type provisionRequest struct {

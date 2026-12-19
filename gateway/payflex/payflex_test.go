@@ -179,7 +179,7 @@ func TestKayitIstegiDuzFormAlanlariGonderir(t *testing.T) {
 		t.Errorf("kayıt isteği yolu = %q", item.path)
 	}
 
-	// Kritik: prmstr alanı bulunmamalı.
+	// prmstr alanı bulunmamalı.
 	if item.fields.Get("prmstr") != "" {
 		t.Error("kayıt isteği prmstr içinde XML gönderdi")
 	}
@@ -362,7 +362,7 @@ func TestAltBayiTanimsizsaGonderilmez(t *testing.T) {
 	}
 }
 
-// PayFlex dönüşü imza taşımaz; doğrulama MPI'nın bildirdiği Status
+// PayFlex dönüşü imza taşımaz. Doğrulama MPI'nın bildirdiği Status
 // alanına dayanır.
 func TestVerifyStatusY(t *testing.T) {
 	gateway, captured := stub(t, func(path string, fields url.Values) string {
@@ -398,7 +398,7 @@ func TestVerifyStatusY(t *testing.T) {
 		t.Fatal("provizyon isteği prmstr taşımıyor")
 	}
 
-	// Bildirim taşımamalı: PayFlex bildirimle gelen alanı okumuyor.
+	// Bildirim taşımamalı. PayFlex bildirimle gelen alanı okumuyor.
 	if strings.Contains(item.fields.Get("prmstr"), "<?xml") {
 		t.Errorf("prmstr XML bildirimi taşıyor: %s", item.fields.Get("prmstr"))
 	}
@@ -413,7 +413,7 @@ func TestVerifyStatusY(t *testing.T) {
 		t.Errorf("tutar alanları yanlış: %v", request)
 	}
 
-	// Kart verilmediyse kart alanları gönderilmemeli: bazı kurulumlar
+	// Kart verilmediyse kart alanları gönderilmemeli. Bazı kurulumlar
 	// kart gönderilmesini 1127 ile reddediyor.
 	for _, field := range []string{"Pan", "Cvv", "Expiry"} {
 		if _, ok := request[field]; ok {

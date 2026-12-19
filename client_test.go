@@ -8,8 +8,8 @@ import (
 )
 
 // stubGateway, istemci testleri için en küçük geçit uygulamasıdır.
-// Gerçek sürücü (gateway/fake) buradan kullanılamaz: iç test paketi onu
-// import ederse döngü oluşur — o paket de bu paketi import eder.
+// Gerçek sürücü (gateway/fake) buradan kullanılamaz. İç test paketi onu
+// import ederse döngü oluşur. O paket de bu paketi import eder.
 type stubGateway struct{}
 
 func (stubGateway) CreatePayment(context.Context, CreatePaymentData) (PaymentResponse, error) {
@@ -43,7 +43,7 @@ func TestClientDriver(t *testing.T) {
 	}
 }
 
-// Sürücü ilk çağrıda üretilip önbelleğe alınmalı: her istekte yeni bir
+// Sürücü ilk çağrıda üretilip önbelleğe alınmalı. Her istekte yeni bir
 // örnek üretmek hem bağlantı havuzunu hem sürücünün kendi durumunu
 // (sahte geçidin bellekteki işlemleri gibi) yok eder.
 func TestClientDriverOnbellege_Alir(t *testing.T) {
@@ -95,7 +95,7 @@ func TestClientBilinmeyenSurucu(t *testing.T) {
 	}
 
 	// Yapılandırma hatalarının en sık nedeni sürücü adının yanlış
-	// yazılmasıdır; kullanılabilir adların hata bağlamında olması gerekir.
+	// yazılmasıdır. Kullanılabilir adların hata bağlamında olması gerekir.
 	var typed *Error
 	if !errors.As(err, &typed) {
 		t.Fatal("hata *Error olarak okunamadı")
@@ -157,7 +157,7 @@ func TestClientAvailableSirali(t *testing.T) {
 	}
 }
 
-// Yapılandırma kopyalanmalı: çağıran taraf haritayı sonradan
+// Yapılandırma kopyalanmalı. Çağıran taraf haritayı sonradan
 // değiştirdiğinde istemcinin davranışı çalışma ortasında değişmemeli.
 func TestClientYapilandirmayiKopyalar(t *testing.T) {
 	drivers := map[string]Factory{
@@ -194,8 +194,8 @@ func TestClientOrderID(t *testing.T) {
 	}
 }
 
-// Go'da aynı istemciye birden fazla goroutine'den erişilmesi olağandır;
-// her HTTP isteği ayrı bir goroutine'dir. Bu test -race ile anlamlıdır.
+// Go'da aynı istemciye birden fazla goroutine'den erişilmesi olağandır.
+// Her HTTP isteği ayrı bir goroutine'dir. Bu test -race ile anlamlıdır.
 func TestClientEszamanliErisim(t *testing.T) {
 	client := New(Config{
 		Drivers: map[string]Factory{

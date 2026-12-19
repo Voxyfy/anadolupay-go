@@ -235,7 +235,7 @@ func TestSecurityHashGecerliJWT(t *testing.T) {
 	}
 }
 
-// Dolgulu (padding'li) bir JWK anahtarı da kabul edilmeli: panelden öyle
+// Dolgulu (padding'li) bir JWK anahtarı da kabul edilmeli. Panelden öyle
 // kopyalanabiliyor.
 func TestJWKAnahtariDolguluKabulEdilir(t *testing.T) {
 	padded := base64.URLEncoding.EncodeToString([]byte("dort"))
@@ -272,7 +272,7 @@ func TestCreatePayment3D(t *testing.T) {
 		t.Fatalf("başarılı olmalıydı: %+v", response)
 	}
 
-	// Tami hazır HTML sayfası döner; base64 çözülmüş olmalı.
+	// Tami hazır HTML sayfası döner. base64 çözülmüş olmalı.
 	if response.HTMLContent != "<html>3ds</html>" {
 		t.Errorf("HTMLContent = %q", response.HTMLContent)
 	}
@@ -450,7 +450,7 @@ func callbackPayload(success string) map[string]any {
 	return payload
 }
 
-// Doğrulamanın geçmesi paranın çekildiği anlamına gelmez: provizyon ayrı
+// Doğrulamanın geçmesi paranın çekildiği anlamına gelmez. Provizyon ayrı
 // bir istekle tamamlanır.
 func TestVerifyBasarili(t *testing.T) {
 	gateway, captured := stub(t, func(path string, body map[string]any) map[string]any {

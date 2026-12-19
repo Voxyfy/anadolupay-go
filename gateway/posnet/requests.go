@@ -4,9 +4,9 @@ import "encoding/xml"
 
 // PosNet istek gövdeleri.
 //
-// Kök eleman her istekte posnetRequest; değişen, içindeki işlem
-// düğümünün adı. Bu yüzden işlem başına ayrı bir struct tanımlanıyor —
-// düğüm adı XML etiketinde sabitlendiği için haritayla ifade edilemez.
+// Kök eleman her istekte posnetRequest. Değişen, içindeki işlem
+// düğümünün adı. Bu yüzden işlem başına ayrı bir struct tanımlanıyor.
+// Düğüm adı XML etiketinde sabitlendiği için haritayla ifade edilemez.
 
 type oosRequest struct {
 	XMLName        xml.Name       `xml:"posnetRequest"`
@@ -97,7 +97,7 @@ type returnData struct {
 	Amount       string `xml:"amount"`
 	CurrencyCode string `xml:"currencyCode"`
 
-	// HostLogKey ve OrderID birbirinin alternatifi: işlem tercihen banka
+	// HostLogKey ve OrderID birbirinin alternatifi. İşlem tercihen banka
 	// referansıyla, yoksa sipariş numarasıyla eşlenir.
 	HostLogKey string `xml:"hostLogKey,omitempty"`
 	OrderID    string `xml:"orderID,omitempty"`

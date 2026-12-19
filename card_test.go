@@ -25,8 +25,8 @@ func TestCardMasked(t *testing.T) {
 	}
 }
 
-// Kart nesnesinin fmt ile basılması kart numarasını açığa çıkarmamalı;
-// kazara loglama bu paketteki en pahalı hata türüdür.
+// Kart nesnesinin fmt ile basılması kart numarasını açığa çıkarmamalı.
+// Kazara loglama bu paketteki en pahalı hata türüdür.
 func TestCardFmtGosterimiNumarayiSizdirmaz(t *testing.T) {
 	card := CardData{
 		Number:      "4111111111111111",
