@@ -1,21 +1,21 @@
 // Package payfor, PayFor (QNB Finansbank, Enpara, Ziraat Katılım) sanal
 // POS sürücüsünü sunar.
 //
-// Banka adı yapılandırmada verilir; protokol bankadan bankaya değişmez.
+// Banka adı yapılandırmada verilir. Protokol bankadan bankaya değişmez.
 //
 // # İmzalar
 //
 // İki imza vardır ve ikisi de sha1 + base64 üretir, alanlar ayraçsız
-// birleştirilir:
+// birleştirilir.
 //
-//   - 3D form imzası: MbrId + OrderId + PurchAmount + OkUrl + FailUrl +
+//   - 3D form imzası MbrId + OrderId + PurchAmount + OkUrl + FailUrl +
 //     TxnType + InstallmentCount + Rnd + gizli anahtar.
-//   - Dönüş imzası farklı bir alan sırası kullanır: MerchantId + gizli
+//   - Dönüş imzası farklı bir alan sırası kullanır. MerchantId + gizli
 //     anahtar + OrderId + AuthCode + ProcReturnCode + 3DStatus +
 //     ResponseRnd + UserCode.
 //
 // İki sıranın karıştırılması kolay ve karıştırıldığında yalnızca dönüş
-// doğrulaması bozulur; ödeme başlatma sorunsuz çalışmaya devam eder.
+// doğrulaması bozulur. Ödeme başlatma sorunsuz çalışmaya devam eder.
 //
 // Provizyon istekleri PayforRequest kök elemanlı XML'dir. Tutarlar doğal
 // gösterimle gider ve başarı ölçütü ProcReturnCode alanının "00"
@@ -53,7 +53,7 @@ const (
 	// successCode, bankanın başarılı işlem kodudur.
 	successCode = "00"
 
-	// moto, işlemin türünü bildirir: 0 e-ticaret.
+	// moto, işlemin türünü bildirir. 0 e-ticaret.
 	moto = "0"
 
 	// defaultMbrID, üye işyeri grup numarasıdır ve PayFor
@@ -87,7 +87,7 @@ type Config struct {
 	// için zorunlu.
 	Gateway3DURL string
 
-	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır; verilmezse
+	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır. Verilmezse
 	// "TR".
 	Lang string
 
@@ -284,12 +284,16 @@ func (g *Gateway) create3DHash(fields map[string]string) string {
 // Verify, bankanın 3D dönüşünü doğrular.
 //
 // 3D Secure modelinde doğrulamadan sonra ayrı bir provizyon isteği
-// gerekir; 3D Pay ve 3D Host modellerinde banka provizyonu kendisi
+// gerekir. 3D Pay ve 3D Host modellerinde banka provizyonu kendisi
 // yapar. Model dönüşteki SecureType alanından okunur.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(g.bank, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(g.bank, map[string]any{
 			"reason":  "hash_mismatch",
@@ -306,7 +310,7 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	if !requiresProvision(data.Payload) {
+	if !requiresProvision(data) {
 		approved := driver.Pick(data.Payload, "ProcReturnCode") == successCode
 
 		status := anadolupay.VerificationFailed
@@ -327,7 +331,7 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	// Provizyon 3D dönüşünde gelen RequestGuid ile tamamlanır; kart ve
+	// Provizyon 3D dönüşünde gelen RequestGuid ile tamamlanır. Kart ve
 	// tutar yeniden gönderilmez.
 	provision, err := g.post(ctx, provisionRequest{
 		RequestGuid: driver.Pick(data.Payload, "RequestGuid"),
@@ -362,7 +366,7 @@ func (g *Gateway) Verify(
 
 // checkCallbackHash, dönüş imzasını doğrular.
 //
-// Alan sırası 3D form imzasından farklıdır; ikisini karıştırmak yalnızca
+// Alan sırası 3D form imzasından farklıdır. İkisini karıştırmak yalnızca
 // dönüş doğrulamasını bozar ve ödeme başlatma çalışmaya devam eder.
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 	incoming := driver.Pick(payload, "ResponseHash")
@@ -553,7 +557,7 @@ func (g *Gateway) Status(
 		Raw:              response,
 	}
 
-	// PayFor iade edilmiş tutarı ayrı bir alanda bildirir; sıfırdan
+	// PayFor iade edilmiş tutarı ayrı bir alanda bildirir. Sıfırdan
 	// büyükse işlem en azından kısmen iade edilmiş demektir.
 	if refunded := driver.Pick(response, "RefundedAmount", "ReturnedAmount"); refunded != "" {
 		if money, err := anadolupay.ParseDecimal(refunded, "TRY"); err == nil && !money.IsZero() {
@@ -640,15 +644,15 @@ func (g *Gateway) language(lang string) string {
 }
 
 // requiresProvision, dönüşten sonra ayrı bir provizyon isteği gerekip
-// gerekmediğini bildirir. Alan gelmezse en güvenli varsayım klasik 3D
-// Secure'dur.
-func requiresProvision(payload map[string]any) bool {
-	switch driver.Pick(payload, "SecureType") {
-	case "3DPay", "3DHost":
-		return false
-	default:
-		return true
+// gerekmediğini bildirir. PayFor'da SecureType imzaya dâhil olmadığı
+// için model yalnızca sipariş bağlamından okunur. Verilmemişse güvenli
+// varsayım klasik 3D Secure'dur.
+func requiresProvision(data anadolupay.VerifyPaymentData) bool {
+	if orderModel := driver.OrderPaymentModel(data); orderModel != "" {
+		return orderModel == anadolupay.Model3DSecure
 	}
+
+	return true
 }
 
 // is3DSuccess, 3D doğrulamasının başarılı olup olmadığını bildirir.
@@ -676,7 +680,7 @@ func secureType(model anadolupay.PaymentModel) string {
 	}
 }
 
-// transactionType, işlem tipini döndürür: satış Auth, ön provizyon
+// transactionType, işlem tipini döndürür. Satış Auth, ön provizyon
 // PreAuth.
 func transactionType(data anadolupay.CreatePaymentData) string {
 	if data.PreAuthorization {

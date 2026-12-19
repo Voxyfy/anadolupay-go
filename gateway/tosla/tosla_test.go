@@ -21,7 +21,7 @@ const (
 	testSecretKey = "test-secret-key"
 )
 
-// fixedNow, zaman damgasını sabitler: 22 Ağustos 2026, 13:45:30 UTC+3.
+// fixedNow, zaman damgasını sabitler. 22 Ağustos 2026, 13:45:30 UTC+3.
 var fixedNow = time.Date(2026, 8, 22, 13, 45, 30, 0, turkeyOffset)
 
 type capture struct {
@@ -135,7 +135,7 @@ func TestNewEksikYapilandirma(t *testing.T) {
 }
 
 // İmzayı sunucu tarafında yeniden hesaplayarak şemanın doğruluğunu
-// kanıtlar: base64(sha512(secret + clientId + apiUser + rnd + timeSpan)).
+// kanıtlar. base64(sha512(secret + clientId + apiUser + rnd + timeSpan)).
 func TestIstekImzasi(t *testing.T) {
 	gateway, captured := stub(t, func(path string, request map[string]any) map[string]any {
 		return map[string]any{"ThreeDSessionId": "SESSION1"}
@@ -164,8 +164,8 @@ func TestIstekImzasi(t *testing.T) {
 	}
 }
 
-// Zaman damgası sunucunun yerel saatinden değil UTC+3'ten üretilmeli;
-// aksi hâlde Tosla her isteği doğrulama hatasıyla reddeder.
+// Zaman damgası sunucunun yerel saatinden değil UTC+3'ten üretilmeli.
+// Aksi hâlde Tosla her isteği doğrulama hatasıyla reddeder.
 func TestZamanDamgasiTurkiyeSaatinde(t *testing.T) {
 	if got := timeSpan(fixedNow); got != "20260822134530" {
 		t.Errorf("timeSpan = %q, beklenen 20260822134530", got)
@@ -186,7 +186,7 @@ func TestZamanDamgasiTurkiyeSaatinde(t *testing.T) {
 	}
 }
 
-// Her istek tekrarsız bir rnd taşımalı: tahmin edilebilir bir rnd
+// Her istek tekrarsız bir rnd taşımalı. Tahmin edilebilir bir rnd
 // imzanın yeniden oynatılabilmesi demek.
 func TestRndTekrarEtmez(t *testing.T) {
 	gateway, captured := stub(t, func(path string, request map[string]any) map[string]any {
@@ -216,7 +216,7 @@ func TestRndTekrarEtmez(t *testing.T) {
 	}
 }
 
-// 3D akışı iki adımlı: önce sunucudan oturum açılır, sonra kart
+// 3D akışı iki adımlı. Önce sunucudan oturum açılır, sonra kart
 // alanlarını taşıyan form döner.
 func TestCreatePayment3DSecure(t *testing.T) {
 	gateway, captured := stub(t, func(path string, request map[string]any) map[string]any {
@@ -294,7 +294,7 @@ func TestCreatePaymentTaksit(t *testing.T) {
 	}
 }
 
-// 3D Host'ta kart Tosla'nın sayfasında toplanır; müşteri GET ile
+// 3D Host'ta kart Tosla'nın sayfasında toplanır. Müşteri GET ile
 // yönlendirilir ve kart satıcı sunucusuna hiç uğramaz.
 func TestCreatePayment3DHost(t *testing.T) {
 	gateway, _ := stub(t, func(path string, request map[string]any) map[string]any {
@@ -424,12 +424,14 @@ func TestCreatePaymentNonSecureReddi(t *testing.T) {
 func callbackPayload(status string) map[string]any {
 	payload := map[string]any{
 		"OrderId":          "ODMTEST1",
+		"MdStatus":         "1",
 		"BankResponseCode": status,
+		"RequestStatus":    "1",
 		"TransactionId":    "TRX1",
-		"HashParameters":   "OrderId,BankResponseCode,ClientId,ApiUser",
+		"HashParameters":   "OrderId,MdStatus,BankResponseCode,RequestStatus,ClientId,ApiUser",
 	}
 
-	values := "ODMTEST1" + status + testClientID + testAPIUser
+	values := "ODMTEST1" + "1" + status + "1" + testClientID + testAPIUser
 	payload["Hash"] = hashBase64(testSecretKey + values)
 
 	return payload
@@ -455,7 +457,7 @@ func TestVerifyBasarili(t *testing.T) {
 		t.Errorf("PaymentID = %q", response.PaymentID)
 	}
 
-	// Tosla provizyonu kendisi tamamlar; ek istek atılmamalı.
+	// Tosla provizyonu kendisi tamamlar. Ek istek atılmamalı.
 	if len(captured.all()) != 0 {
 		t.Error("doğrulama için ağ isteği atıldı")
 	}
@@ -493,7 +495,7 @@ func TestVerifyImzaUyusmazligi(t *testing.T) {
 	}
 }
 
-// HashParameters gelmezse imza hesaplanamaz; bu durumda yanıt kabul
+// HashParameters gelmezse imza hesaplanamaz. Bu durumda yanıt kabul
 // edilmemeli.
 func TestVerifyHashParametersEksik(t *testing.T) {
 	gateway, _ := stub(t, func(path string, request map[string]any) map[string]any {
@@ -508,7 +510,7 @@ func TestVerifyHashParametersEksik(t *testing.T) {
 	}
 }
 
-// ClientId ve ApiUser dönüşte gelmez; imza hesabında yapılandırmadan
+// ClientId ve ApiUser dönüşte gelmez. İmza hesabında yapılandırmadan
 // tamamlanmaları gerekir.
 func TestVerifyKimlikAlanlariYapilandirmadanTamamlanir(t *testing.T) {
 	gateway, _ := stub(t, func(path string, request map[string]any) map[string]any {
@@ -517,7 +519,7 @@ func TestVerifyKimlikAlanlariYapilandirmadanTamamlanir(t *testing.T) {
 
 	payload := callbackPayload("00")
 
-	// Dönüşte bu alanlar yok; imza yine doğrulanmalı.
+	// Dönüşte bu alanlar yok. İmza yine doğrulanmalı.
 	if _, ok := payload["ClientId"]; ok {
 		t.Fatal("test verisi ClientId taşımamalı")
 	}
@@ -590,7 +592,7 @@ func TestRefund(t *testing.T) {
 	}
 }
 
-// Tutar verilmezse alan hiç gönderilmez; Tosla bunu tam iade sayar.
+// Tutar verilmezse alan hiç gönderilmez. Tosla bunu tam iade sayar.
 func TestRefundTutarsiz(t *testing.T) {
 	gateway, captured := stub(t, func(path string, request map[string]any) map[string]any {
 		return map[string]any{"BankResponseCode": "00"}

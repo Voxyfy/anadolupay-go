@@ -1,6 +1,6 @@
 // Package transport, sürücülerin paylaştığı HTTP taşıma katmanıdır.
 //
-// Paket internal altındadır: tüketiciye açılmaz, dolayısıyla API
+// Paket internal altındadır. Tüketiciye açılmaz, dolayısıyla API
 // taahhüdü doğurmaz ve sürücüler eklendikçe serbestçe değişebilir.
 //
 // Burada toplanmasının nedeni hata sınıflandırmasıdır. Bir bankayla
@@ -32,9 +32,9 @@ const maxResponseBytes = 8 << 20 // 8 MiB
 
 // DefaultTimeout, istek zaman aşımının varsayılanıdır.
 //
-// Zaman aşımının var olması zorunlu: yanıt vermeyen bir ucu süresiz
+// Zaman aşımının var olması zorunlu. Yanıt vermeyen bir ucu süresiz
 // beklemek isteği tutan goroutine'i ve bağlantıyı kilitler. Süre
-// bilinçli olarak uzun — ödeme uçları yavaş olabilir ve erken kesmek
+// bilinçli olarak uzun. Ödeme uçları yavaş olabilir ve erken kesmek
 // sonucu belirsiz bırakır.
 const DefaultTimeout = 30 * time.Second
 
@@ -70,8 +70,8 @@ type Client struct {
 // PostJSON, JSON gövdeli bir istek gönderir ve yanıtı kayıt olarak
 // çözer.
 //
-// Gövde hazır bayt dizisi olarak alınır, burada yeniden kodlanmaz:
-// imza gövdenin gönderilen hâli üzerinden hesaplanan sürücülerde
+// Gövde hazır bayt dizisi olarak alınır, burada yeniden kodlanmaz.
+// İmza gövdenin gönderilen hâli üzerinden hesaplanan sürücülerde
 // (iyzico gibi) yeniden kodlamak imzayı sessizce bozar.
 func (c *Client) PostJSON(
 	ctx context.Context,
@@ -84,7 +84,7 @@ func (c *Client) PostJSON(
 
 // PostXML, XML gövdeli bir istek gönderir ve yanıtı kayıt olarak çözer.
 //
-// Gövde hazır bayt dizisi olarak alınır: ISO-8859-9 isteyen bankalarda
+// Gövde hazır bayt dizisi olarak alınır. ISO-8859-9 isteyen bankalarda
 // gövdenin dizgi olarak taşınıp burada yeniden kodlanması Türkçe
 // karakterleri bozar.
 func (c *Client) PostXML(
@@ -115,7 +115,7 @@ func (c *Client) PostXML(
 //
 // BOA tabanlı bankalar (Kuveyt Türk, Vakıf Katılım) 3D adımında form
 // alanları değil, doğrudan tarayıcıya basılacak bir HTML sayfası
-// döndürüyor; o sayfa XML olarak çözümlenemez.
+// döndürüyor. O sayfa XML olarak çözümlenemez.
 func (c *Client) PostXMLRaw(
 	ctx context.Context,
 	path string,
@@ -142,7 +142,7 @@ func (c *Client) PostXMLRaw(
 // PostXMLField, XML'i tek bir form alanının içinde gönderir.
 //
 // PosNet ve InterPos gibi bankalar gövdeyi böyle bekler. Alan değeri
-// net/url ile değil bayt güvenli biçimde kodlanır; aksi hâlde Latin-5
+// net/url ile değil bayt güvenli biçimde kodlanır. Aksi hâlde Latin-5
 // baytları UTF-8'e çevrilip bozulur.
 func (c *Client) PostXMLField(
 	ctx context.Context,
@@ -153,7 +153,19 @@ func (c *Client) PostXMLField(
 ) (map[string]any, error) {
 	body := []byte(field + "=" + bankxml.PercentEncodeBytes(document))
 
-	status, raw, err := c.Send(ctx, path, body, "application/x-www-form-urlencoded", header)
+	// Yüzde-kodlanmış XML içinde etiket ve kart desenleri yakalanamadığı
+	// için loglama kodlanmamış XML üzerinden temizlenerek yapılır.
+	logSource := field + "=" + charset.Decode(document, c.Encoding)
+
+	status, raw, err := c.sendMethodWithLog(
+		ctx,
+		http.MethodPost,
+		path,
+		body,
+		"application/x-www-form-urlencoded",
+		header,
+		logSource,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +181,7 @@ func (c *Client) PostXMLField(
 // çözer.
 //
 // PayFlex gibi bazı bankalar isteği form alanları içinde alıp yanıtı XML
-// döndürüyor; istek ve yanıt biçimlerinin aynı olması gerekmiyor.
+// döndürüyor. İstek ve yanıt biçimlerinin aynı olması gerekmiyor.
 func (c *Client) PostFormXML(
 	ctx context.Context,
 	path string,
@@ -225,8 +237,8 @@ func (c *Client) PostForm(
 // PostFormAuto, form kodlu bir istek gönderir ve yanıtı biçimine göre
 // çözer.
 //
-// Bazı bankalar aynı uçtan duruma göre JSON ya da XML döndürüyor;
-// hangisinin geleceğini istek belirlemiyor. Biçimi gövdenin ilk
+// Bazı bankalar aynı uçtan duruma göre JSON ya da XML döndürüyor.
+// Hangisinin geleceğini istek belirlemiyor. Biçimi gövdenin ilk
 // karakterinden anlamak, yanlış çözümleyiciye verip yanıtı tamamen
 // kaybetmekten iyidir.
 func (c *Client) PostFormAuto(
@@ -317,11 +329,20 @@ func (c *Client) Send(
 	return c.sendMethod(ctx, http.MethodPost, path, body, contentType, header)
 }
 
+// Get, GET isteği gönderir ve durum kodu ile ham gövdeyi döndürür.
+func (c *Client) Get(
+	ctx context.Context,
+	path string,
+	header http.Header,
+) (int, []byte, error) {
+	return c.sendMethod(ctx, http.MethodGet, path, nil, "", header)
+}
+
 // GetJSON, GET isteği gönderir ve yanıtı kayıt olarak çözer.
 //
-// Ödeme uçlarının neredeyse tamamı POST'tur; raporlama, BIN ve taksit
+// Ödeme uçlarının neredeyse tamamı POST'tur. Raporlama, BIN ve taksit
 // sorgusu gibi okuma uçlarında GET kullanan sağlayıcılar için gerekiyor
-// (Craftgate). Sorgu dizgisi path içinde taşınır: bazı sağlayıcılar
+// (Craftgate). Sorgu dizgisi path içinde taşınır. Bazı sağlayıcılar
 // imzayı yolun sorgu dizgisiyle birlikte hâli üzerinden hesaplıyor ve
 // dizgiyi burada yeniden kurmak imzayı sessizce bozar.
 func (c *Client) GetJSON(
@@ -356,10 +377,27 @@ func (c *Client) sendMethod(
 	contentType string,
 	header http.Header,
 ) (int, []byte, error) {
+	return c.sendMethodWithLog(ctx, method, path, body, contentType, header, "")
+}
+
+func (c *Client) sendMethodWithLog(
+	ctx context.Context,
+	method string,
+	path string,
+	body []byte,
+	contentType string,
+	header http.Header,
+	logSource string,
+) (int, []byte, error) {
+	logged := c.logBody(body)
+	if logSource != "" {
+		logged = anadolupay.ScrubBody(logSource)
+	}
+
 	c.debug("AnadoluPay isteği",
 		slog.String("driver", c.Driver),
 		slog.String("path", path),
-		slog.String("body", c.logBody(body)),
+		slog.String("body", logged),
 	)
 
 	timeout := c.Timeout
@@ -370,8 +408,8 @@ func (c *Client) sendMethod(
 	requestCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// Gövdesi olmayan isteklerde okuyucu verilmez: boş bir okuyucu
-	// Content-Length: 0 başlığı ekler ve bazı sağlayıcılar GET
+	// Gövdesi olmayan isteklerde okuyucu verilmez. Boş bir okuyucu
+	// Content-Length 0 başlığı ekler ve bazı sağlayıcılar GET
 	// isteğinde bunu reddediyor.
 	var payload io.Reader
 	if len(body) > 0 {
@@ -439,12 +477,12 @@ func (c *Client) sendMethod(
 
 // transportError, taşıma hatasını sınıflandırır.
 //
-// Ayrım kurtarma davranışını belirler: bağlantı hiç kurulmadıysa
+// Ayrım kurtarma davranışını belirler. Bağlantı hiç kurulmadıysa
 // yeniden denemek güvenlidir, zaman aşımında ise isteğin işlenip
 // işlenmediği bilinmez ve durum sorgusu gerekir.
 func (c *Client) transportError(ctx context.Context, path string, timeout time.Duration, err error) error {
 	// Çağıranın kendi context'i iptal edildiyse bu bizim
-	// sınıflandırdığımız bir hata değil; olduğu gibi iletilir.
+	// sınıflandırdığımız bir hata değil. Olduğu gibi iletilir.
 	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
 		return err
 	}
@@ -464,7 +502,7 @@ func (c *Client) httpClient() *http.Client {
 	return http.DefaultClient
 }
 
-// logBody, gövdeyi günlüğe yazılabilir hâle getirir: kodlaması çözülür
+// logBody, gövdeyi günlüğe yazılabilir hâle getirir. Kodlaması çözülür
 // ve hassas veri temizlenir.
 func (c *Client) logBody(body []byte) string {
 	return anadolupay.ScrubBody(charset.Decode(body, c.Encoding))

@@ -1,13 +1,13 @@
 // Package kuveytpos, Kuveyt Türk sanal POS (BOA / TDV2.0) sürücüsünü
 // sunar.
 //
-// Akış iki noktada standart akıştan ayrılır:
+// Akış iki noktada standart akıştan ayrılır.
 //
 //  1. 3D adımında bankaya XML gönderilir ve banka POST edilecek form
 //     alanları yerine doğrudan tarayıcıya basılacak bir HTML sayfası
 //     döner.
 //  2. Dönüşte gelen AuthenticationResponse alanı URL kodlanmış bir XML
-//     belgesidir; önce çözülür, sonra provizyon isteği yapılır.
+//     belgesidir. Önce çözülür, sonra provizyon isteği yapılır.
 //
 // # İmza
 //
@@ -15,18 +15,18 @@
 //	           FailUrl + UserName + sha1_b64(şifre))
 //
 // Şifrenin önce tek başına özetlenip sonucun ikinci özete girmesi kolay
-// atlanıyor; atlandığında her istek imza hatası verir.
+// atlanıyor. Atlandığında her istek imza hatası verir.
 //
 // Tutarlar kuruş cinsindendir, gövde ISO-8859-1 ile kodlanır ve başarı
 // ölçütü ResponseCode alanının "00" olmasıdır.//
 // # Kodlama sınırı
 //
 // Gövde ISO-8859-1 ile kodlanır ve bu kodlama Türkçe ı, İ, ş, Ş, ğ, Ğ
-// harflerini taşımaz; o karakterler soru işaretine dönüşür. Kart sahibi
+// harflerini taşımaz. O karakterler soru işaretine dönüşür. Kart sahibi
 // adı ve adres alanlarında bu görünür.
 //
 // Kodlama PHP ve Node sürümlerinden birebir taşındı. Türkçe bir banka
-// için bu seçim şüpheli duruyor — doğrusunun ISO-8859-9 olup olmadığı
+// için bu seçim şüpheli duruyor. Doğrusunun ISO-8859-9 olup olmadığı
 // gerçek terminale karşı ölçülmedi. Ölçüm yapıldığında değiştirilmesi
 // gerekebilir.
 package kuveytpos
@@ -52,7 +52,7 @@ import (
 
 // Sürücünün uyduğu sözleşmeler derleme zamanında denetlenir.
 //
-// Ön provizyon sunulmaz: Kuveyt Türk'ün TDV2.0 akışında bu paketin
+// Ön provizyon sunulmaz. Kuveyt Türk'ün TDV2.0 akışında bu paketin
 // karşılayabileceği bir ön provizyon ucu yok.
 var (
 	_ anadolupay.Gateway       = (*Gateway)(nil)
@@ -173,7 +173,7 @@ func New(config Config) (*Gateway, error) {
 // CreatePayment, ödemeyi başlatır.
 //
 // 3D modellerinde banka form alanları değil hazır bir HTML sayfası
-// döner; yanıtın HTMLContent alanı doğrudan tarayıcıya yazılabilir.
+// döner. Yanıtın HTMLContent alanı doğrudan tarayıcıya yazılabilir.
 func (g *Gateway) CreatePayment(
 	ctx context.Context,
 	data anadolupay.CreatePaymentData,
@@ -291,12 +291,16 @@ func (g *Gateway) enrollRequest(data anadolupay.CreatePaymentData) (enrollReques
 // Verify, banka dönüşünü çözer ve provizyonu tamamlar.
 //
 // Dönüşteki AuthenticationResponse alanı URL kodlanmış bir XML
-// belgesidir: form gövdesi zaten kodluyken içeriği bir kez daha
+// belgesidir. Form gövdesi zaten kodluyken içeriği bir kez daha
 // kodlanmış hâlde gelir.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	encoded := driver.Pick(data.Payload, "AuthenticationResponse")
 	if encoded == "" {
 		return anadolupay.VerificationResponse{
@@ -329,7 +333,7 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	provision, err := g.provision(ctx, authentication)
+	provision, err := g.provision(ctx, authentication, data)
 	if err != nil {
 		return anadolupay.VerificationResponse{}, err
 	}
@@ -355,7 +359,11 @@ func (g *Gateway) Verify(
 }
 
 // provision, 3D doğrulaması sonrası provizyon isteğini gönderir.
-func (g *Gateway) provision(ctx context.Context, payload map[string]any) (map[string]any, error) {
+func (g *Gateway) provision(
+	ctx context.Context,
+	payload map[string]any,
+	data anadolupay.VerifyPaymentData,
+) (map[string]any, error) {
 	message, _ := payload["VPosMessage"].(map[string]any)
 
 	clientIP := driver.Pick(message, "CustomerIPAddress")
@@ -364,12 +372,46 @@ func (g *Gateway) provision(ctx context.Context, payload map[string]any) (map[st
 	}
 
 	installment := driver.Pick(message, "InstallmentCount")
+	amount := driver.Pick(message, "Amount")
+	currency := driver.Pick(message, "CurrencyCode")
+	orderID := driver.Pick(message, "MerchantOrderId")
+
+	if orderMoney, ok, err := driver.OrderMoney(data); err != nil {
+		return nil, err
+	} else if ok {
+		expectedAmount := orderMoney.MinorUnitsString()
+		if err := driver.AssertOrderFieldMatches(driverName, "Amount", expectedAmount, amount); err != nil {
+			return nil, err
+		}
+
+		amount = expectedAmount
+	}
+
+	if orderCurrency := data.OrderString("currency"); orderCurrency != "" {
+		expectedCurrency, err := currencyCode(orderCurrency)
+		if err != nil {
+			return nil, err
+		}
+
+		if err := driver.AssertOrderFieldMatches(driverName, "CurrencyCode", expectedCurrency, currency); err != nil {
+			return nil, err
+		}
+
+		currency = expectedCurrency
+	}
+
+	if orderInstallment, ok := driver.OrderInstallment(data); ok {
+		expectedInstallment := installmentField(anadolupay.CreatePaymentData{Installment: orderInstallment})
+		if err := driver.AssertOrderFieldMatches(driverName, "InstallmentCount", expectedInstallment, installment); err != nil {
+			return nil, err
+		}
+
+		installment = expectedInstallment
+	}
+
 	if installment == "" {
 		installment = "0"
 	}
-
-	amount := driver.Pick(message, "Amount")
-	orderID := driver.Pick(message, "MerchantOrderId")
 
 	security := driver.Pick(message, "TransactionSecurity")
 	if security == "" {
@@ -389,7 +431,7 @@ func (g *Gateway) provision(ctx context.Context, payload map[string]any) (map[st
 		InstallmentCount:    installment,
 		Amount:              amount,
 		DisplayAmount:       amount,
-		CurrencyCode:        driver.Pick(message, "CurrencyCode"),
+		CurrencyCode:        currency,
 		MerchantOrderID:     orderID,
 		TransactionSecurity: security,
 	}
@@ -497,7 +539,7 @@ func (g *Gateway) Refund(
 // Cancel, gün sonu kapanmadan önce işlemi iptal eder.
 //
 // Kuveyt Türk iptali sipariş numarasıyla değil kendi referanslarıyla
-// eşler; bunlar ödeme yanıtından saklanıp metadata ile verilmelidir:
+// eşler. Bunlar ödeme yanıtından saklanıp metadata ile verilmelidir.
 // remote_order_id, ref_ret_num, transaction_id, auth_code.
 func (g *Gateway) Cancel(
 	ctx context.Context,
@@ -634,11 +676,11 @@ func (g *Gateway) reversalEnvelope(operation string, data anadolupay.RefundPayme
 
 // postQuery, BOA sorgu servisine JSON istek gönderir.
 //
-// Bilinen sınır: bu uç bir WCF basicHttpBinding servisi olarak ölçüldü ve
+// Bilinen sınır. Bu uç bir WCF basicHttpBinding servisi olarak ölçüldü ve
 // JSON gövdeyi "415 Unsupported Media Type" ile reddettiği doğrulandı.
 // Servisin metadata yayını kapalı olduğu için SOAP sözleşmesi uzaktan
-// çıkarılamadı; doğru zarfı bankanın entegrasyon dokümanından almak
-// gerekir. Ödeme ve provizyon akışı bundan etkilenmez — yalnızca durum
+// çıkarılamadı. Doğru zarfı bankanın entegrasyon dokümanından almak
+// gerekir. Ödeme ve provizyon akışı bundan etkilenmez. Yalnızca durum
 // sorgusu, iade ve iptal bu servisi kullanır.
 func (g *Gateway) postQuery(ctx context.Context, operation string, body envelope) (map[string]any, error) {
 	if g.query.BaseURL == "" {

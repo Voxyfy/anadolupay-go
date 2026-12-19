@@ -2,13 +2,13 @@
 // sürücüsünü sunar.
 //
 // Paketteki tek sürücü ki hem 3D formu hem sunucu istekleri düz form
-// alanlarından oluşuyor — XML hiç kullanılmıyor.
+// alanlarından oluşuyor. XML hiç kullanılmıyor.
 //
 // # İmzalar
 //
-// İkisi de sha1 + base64 üretir ve alanlar ayraçsız birleştirilir:
+// İkisi de sha1 + base64 üretir ve alanlar ayraçsız birleştirilir.
 //
-//   - 3D form imzası: ShopCode + OrderId + PurchAmount + OkUrl + FailUrl +
+//   - 3D form imzası ShopCode + OrderId + PurchAmount + OkUrl + FailUrl +
 //     TxnType + InstallmentCount + Rnd + gizli anahtar.
 //   - Dönüş imzası, bankanın HASHPARAMS alanında iki nokta ile bildirdiği
 //     alanların değerleri + gizli anahtar.
@@ -46,7 +46,7 @@ const (
 	// successCode, bankanın başarılı işlem kodudur.
 	successCode = "00"
 
-	// moto, işlemin türünü bildirir: 0 e-ticaret.
+	// moto, işlemin türünü bildirir. 0 e-ticaret.
 	moto = "0"
 
 	// randomLength, imzaya giren Rnd alanının uzunluğudur.
@@ -85,7 +85,7 @@ type Config struct {
 	// için zorunlu.
 	Gateway3DURL string
 
-	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır; verilmezse
+	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır. Verilmezse
 	// "tr".
 	Lang string
 
@@ -274,6 +274,10 @@ func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(g.bank, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(g.bank, map[string]any{
 			"reason":  "hash_mismatch",
@@ -290,7 +294,7 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	if !requiresProvision(data.Payload) {
+	if !requiresProvision(data) {
 		approved := driver.Pick(data.Payload, "ProcReturnCode") == successCode
 
 		status := anadolupay.VerificationFailed
@@ -311,6 +315,43 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
+	amount := driver.Pick(data.Payload, "PurchAmount")
+	currency := driver.Pick(data.Payload, "Currency")
+	installment := driver.Pick(data.Payload, "InstallmentCount")
+
+	if orderMoney, ok, err := driver.OrderMoney(data); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	} else if ok {
+		expectedAmount := orderMoney.NaturalString()
+		if err := driver.AssertOrderFieldMatches(g.bank, "PurchAmount", expectedAmount, amount); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		amount = expectedAmount
+	}
+
+	if orderCurrency := data.OrderString("currency"); orderCurrency != "" {
+		expectedCurrency, err := anadolupay.CurrencyNumeric(orderCurrency)
+		if err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		if err := driver.AssertOrderFieldMatches(g.bank, "Currency", expectedCurrency, currency); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		currency = expectedCurrency
+	}
+
+	if orderInstallment, ok := driver.OrderInstallment(data); ok {
+		expectedInstallment := installmentField(anadolupay.CreatePaymentData{Installment: orderInstallment})
+		if err := driver.AssertOrderFieldMatches(g.bank, "InstallmentCount", expectedInstallment, installment); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		installment = expectedInstallment
+	}
+
 	provision, err := g.post(ctx, map[string]string{
 		"UserCode":                g.username,
 		"UserPass":                g.password,
@@ -318,9 +359,9 @@ func (g *Gateway) Verify(
 		"TxnType":                 "Auth",
 		"SecureType":              "NonSecure",
 		"OrderId":                 orderIDOf(data.Payload),
-		"PurchAmount":             driver.Pick(data.Payload, "PurchAmount"),
-		"Currency":                driver.Pick(data.Payload, "Currency"),
-		"InstallmentCount":        driver.Pick(data.Payload, "InstallmentCount"),
+		"PurchAmount":             amount,
+		"Currency":                currency,
+		"InstallmentCount":        installment,
 		"MD":                      driver.Pick(data.Payload, "MD"),
 		"PayerTxnId":              driver.Pick(data.Payload, "PayerTxnId"),
 		"Eci":                     driver.Pick(data.Payload, "Eci"),
@@ -354,7 +395,7 @@ func (g *Gateway) Verify(
 
 // checkCallbackHash, dönüş imzasını doğrular.
 //
-// İmzaya giren alanların adları sabit değil: banka onları HASHPARAMS
+// İmzaya giren alanların adları sabit değil. Banka onları HASHPARAMS
 // alanında iki nokta ile bildirir.
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 	incoming := driver.Pick(payload, "HASH")
@@ -364,13 +405,20 @@ func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 		return false
 	}
 
+	// Zorunlu alan kümesi InterPos banka dönüş şemasına dayanır.
+	fields, ok := driver.ParseSignedFields(
+		parameters,
+		":",
+		[][]string{{"orderid"}, {"3dstatus", "mdstatus"}, {"procreturncode"}},
+		[]string{"hash", "hashparams"},
+	)
+	if !ok {
+		return false
+	}
+
 	var values strings.Builder
 
-	for _, field := range strings.Split(parameters, ":") {
-		if field == "" {
-			continue
-		}
-
+	for _, field := range fields {
 		values.WriteString(driver.Pick(payload, field))
 	}
 
@@ -556,8 +604,8 @@ func (g *Gateway) Status(
 	}
 
 	// İptal, iptal tarihinin varlığından anlaşılır. Banka "iptal
-	// edilmedi" durumunda boş dizgi değil sabit bir tarih döndürüyor;
-	// yalnızca alanın dolu olmasına bakmak yanlış sonuç verir.
+	// edilmedi" durumunda boş dizgi değil sabit bir tarih döndürüyor.
+	// Yalnızca alanın dolu olmasına bakmak yanlış sonuç verir.
 	voidDate := driver.Pick(response, "VoidDate")
 
 	switch {
@@ -598,8 +646,18 @@ func (g *Gateway) language(lang string) string {
 
 // requiresProvision, dönüşten sonra ayrı bir provizyon isteği gerekip
 // gerekmediğini bildirir.
-func requiresProvision(payload map[string]any) bool {
-	switch driver.Pick(payload, "SecureType") {
+func requiresProvision(data anadolupay.VerifyPaymentData) bool {
+	if orderModel := driver.OrderPaymentModel(data); orderModel != "" {
+		return orderModel == anadolupay.Model3DSecure
+	}
+
+	// İmzasız eklenmiş bir model alanıyla provizyonun atlanmasını önlemek için
+	// alan yalnızca imzalı listede yer alıyorsa dikkate alınır.
+	if !driver.IsFieldSigned(data.Payload, "HASHPARAMS", ":", "SecureType") {
+		return true
+	}
+
+	switch driver.Pick(data.Payload, "SecureType") {
 	case "3DPay", "3DHost":
 		return false
 	default:

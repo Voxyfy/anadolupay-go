@@ -1,30 +1,30 @@
 // Package tami, Tami ödeme kuruluşu sürücüsünü sunar.
 //
 // Tami düz JSON tabanlı modern bir sanal POS API'sidir. Satış ve 3D
-// başlatma aynı uca gider (/payment/auth); 3D doğrulaması
+// başlatma aynı uca gider (/payment/auth). 3D doğrulaması
 // tamamlandığında Tami dönüş adresine POST eder ve parayı fiilen çekmek
 // için ayrı bir /payment/complete-3ds isteği gerekir.
 //
 // # Kimlik doğrulama iki katmanlıdır
 //
-//  1. PG-Auth-Token başlığı: "merchantNumber:terminalNumber:hash".
-//  2. Gövdedeki securityHash alanı: HS512 ile imzalanmış bir JWT.
+//  1. PG-Auth-Token başlığı "merchantNumber:terminalNumber:hash".
+//  2. Gövdedeki securityHash alanı. HS512 ile imzalanmış bir JWT.
 //
 // # Doğrulanmamış varsayımlar
 //
 // Bu sürücü PHP ve Node sürümleriyle birebir aynı varsayımları taşır ve
-// hiçbiri gerçek bir Tami ortamına karşı ölçülmedi:
+// hiçbiri gerçek bir Tami ortamına karşı ölçülmedi.
 //
 //   - securityHash'in JWT olduğu yorumu dokümandaki kod örneğine
-//     dayanır; ama başka sayfalardaki örnek değerler nokta içermiyor,
+//     dayanır. Ama başka sayfalardaki örnek değerler nokta içermiyor,
 //     yani düz bir HMAC özeti gibi görünüyor. Doküman kendi içinde
 //     çelişkili.
-//   - Ön provizyon kapama ucu (/payment/post-auth) doğrulanmadı;
+//   - Ön provizyon kapama ucu (/payment/post-auth) doğrulanmadı.
 //     /payment/pre-auth adlandırma kalıbından çıkarıldı.
-//   - 3D dönüş imzasının formülü dokümanda yok; bağımsız bir kaynaktan
+//   - 3D dönüş imzasının formülü dokümanda yok. Bağımsız bir kaynaktan
 //     çıkarıldı. Şüphe hâlinde [Config.DisableHashVerification] ile
 //     kapatılabilir.
-//   - İptal ve iade dokümanda aynı uca (/payment/reverse) gidiyor; ikisi
+//   - İptal ve iade dokümanda aynı uca (/payment/reverse) gidiyor. İkisi
 //     arasında protokol seviyesinde bir fark bulunamadı.
 package tami
 
@@ -76,7 +76,7 @@ type Config struct {
 	//
 	// Sıfır değeri (false) doğrulamanın açık olduğu güvenli durumdur.
 	// Bu sürücüde imza formülü Tami tarafından belgelenmediği için
-	// doğrulama yanlış negatif üretebilir; kapatmak bilinçli bir tercih
+	// doğrulama yanlış negatif üretebilir. Kapatmak bilinçli bir tercih
 	// olmalı.
 	DisableHashVerification bool
 
@@ -148,7 +148,7 @@ func New(config Config) (*Gateway, error) {
 }
 
 // CreatePayment, ödemeyi başlatır. 3D modellerinde Tami hazır bir HTML
-// sayfası döner; sürücü onu çözer ve HTMLContent alanında verir.
+// sayfası döner. Sürücü onu çözer ve HTMLContent alanında verir.
 func (g *Gateway) CreatePayment(
 	ctx context.Context,
 	data anadolupay.CreatePaymentData,
@@ -270,7 +270,7 @@ func (g *Gateway) paymentRequest(
 // buyerFields, alıcı bilgisini kurar.
 //
 // Tami adı ve soyadı ayrı alanlar olarak ister. Müşteri kaydında ayrı
-// verilmemişse tek bir ad alanı ilk boşluktan bölünür; soyad yoksa "-"
+// verilmemişse tek bir ad alanı ilk boşluktan bölünür. Soyad yoksa "-"
 // gönderilir çünkü Tami alanı boş bırakmaya izin vermez.
 func buyerFields(data anadolupay.CreatePaymentData) map[string]any {
 	customer := data.Customer
@@ -334,13 +334,17 @@ func buyerFields(data anadolupay.CreatePaymentData) map[string]any {
 
 // Verify, 3D dönüşünü doğrular ve parayı çeker.
 //
-// Doğrulamanın geçmesi paranın çekildiği anlamına gelmez: Tami'de
+// Doğrulamanın geçmesi paranın çekildiği anlamına gelmez. Tami'de
 // provizyon ayrı bir istekle (/payment/complete-3ds) tamamlanır ve o
 // istek de reddedilebilir.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "hash_mismatch",
@@ -396,7 +400,7 @@ func (g *Gateway) Verify(
 
 // checkCallbackHash, dönüş imzasını doğrular.
 //
-// Formül Tami tarafından belgelenmemiştir; alan sırası bağımsız bir
+// Formül Tami tarafından belgelenmemiştir. Alan sırası bağımsız bir
 // kaynaktan çıkarıldı ve gerçek ortama karşı ölçülmedi.
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 	incoming := driver.Pick(payload, "hashedData")
@@ -429,7 +433,7 @@ func (g *Gateway) Refund(
 }
 
 // Cancel, gün sonu öncesi iptal yapar. Tami dokümanında iade ile aynı
-// uca gider; ikisi arasında protokol seviyesinde bir fark bulunamadı.
+// uca gider. İkisi arasında protokol seviyesinde bir fark bulunamadı.
 func (g *Gateway) Cancel(
 	ctx context.Context,
 	data anadolupay.RefundPaymentData,
@@ -474,7 +478,7 @@ func (g *Gateway) reverse(
 
 // Capture, ön provizyonu tahsile dönüştürür.
 //
-// Uç doğrulanmadı: /payment/pre-auth adlandırma kalıbından çıkarıldı.
+// Uç doğrulanmadı. /payment/pre-auth adlandırma kalıbından çıkarıldı.
 func (g *Gateway) Capture(
 	ctx context.Context,
 	data anadolupay.CapturePaymentData,
@@ -650,7 +654,7 @@ func messageOf(response map[string]any, fallback string) string {
 	return fallback
 }
 
-// decodeBase64, base64 kodlu içeriği çözer; çözülemezse girdiyi olduğu
+// decodeBase64, base64 kodlu içeriği çözer. Çözülemezse girdiyi olduğu
 // gibi döndürür. Ham yanıt Raw içinde korunduğu için veri kaybolmaz.
 func decodeBase64(value string) string {
 	decoded, err := base64.StdEncoding.DecodeString(value)

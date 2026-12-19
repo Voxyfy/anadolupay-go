@@ -11,8 +11,8 @@ const Redacted = "[gizlendi]"
 
 // redactedKeys, değeri hiçbir koşulda loglanmayacak alan adlarıdır.
 //
-// Liste hem yapılandırılmış nesnelerde hem ham gövdelerde kullanılır;
-// bu yüzden sağlayıcıların farklı isimlendirmelerini birlikte taşır.
+// Liste hem yapılandırılmış nesnelerde hem ham gövdelerde kullanılır.
+// Bu yüzden sağlayıcıların farklı isimlendirmelerini birlikte taşır.
 var redactedKeys = map[string]bool{
 	"cvv":              true,
 	"cvv2":             true,
@@ -22,6 +22,9 @@ var redactedKeys = map[string]bool{
 	"cardcvv2":         true,
 	"cvv2val":          true,
 	"kk_cvc":           true,
+	"cvcnumber":        true,
+	"cardcvv":          true,
+	"cvcno":            true,
 	"password":         true,
 	"userpass":         true,
 	"merchantpassword": true,
@@ -36,6 +39,10 @@ var redactedKeys = map[string]bool{
 	"api_key":          true,
 	"merchant_key":     true,
 	"merchant_salt":    true,
+	"checkkey":         true,
+	"sessiontoken":     true,
+	"cardtoken":        true,
+	"client_secret":    true,
 }
 
 // panKeys, kart numarası taşıdığı bilinen alan adlarıdır. Bu alanlarda
@@ -58,13 +65,14 @@ var panKeys = map[string]bool{
 var (
 	// xmlElementPattern, niteliksiz bir XML düğümünü yakalar. Açılış ve
 	// kapanış etiketinin aynı olduğu, geri başvuru (backreference)
-	// yerine eşleşme sonrası karşılaştırmayla denetlenir: Go'nun RE2
+	// yerine eşleşme sonrası karşılaştırmayla denetlenir. Go'nun RE2
 	// motoru geri başvuru desteklemez.
 	xmlElementPattern = regexp.MustCompile(`<([A-Za-z_][\w.:-]*)>([^<]*)</([A-Za-z_][\w.:-]*)>`)
 
-	// longDigitPattern, kart numarası uzunluğundaki sayı dizilerini
-	// yakalar. Yakalananlar ayrıca Luhn denetiminden geçirilir.
-	longDigitPattern = regexp.MustCompile(`\b\d{13,19}\b`)
+	// longDigitPattern, kart numarası uzunluğundaki bitişik, boşluklu
+	// veya tireli sayı dizilerini yakalar. Yakalananlar ayrıca Luhn
+	// denetiminden geçirilir.
+	longDigitPattern = regexp.MustCompile(`\b\d(?:[\s-]?\d){12,18}\b`)
 
 	jsonKeyPattern *regexp.Regexp
 	formKeyPattern *regexp.Regexp
@@ -74,7 +82,7 @@ var (
 )
 
 func init() {
-	// Anahtarlar sıralı birleştirilir: desen dizgisinin çalışmadan
+	// Anahtarlar sıralı birleştirilir. Desen dizgisinin çalışmadan
 	// çalışmaya aynı kalması, hata ayıklamayı ve karşılaştırmayı
 	// mümkün kılar.
 	keys := make([]string, 0, len(redactedKeys))
@@ -86,27 +94,27 @@ func init() {
 
 	alternation := strings.Join(keys, "|")
 
-	jsonKeyPattern = regexp.MustCompile(`(?i)"(` + alternation + `)"\s*:\s*"[^"]*"`)
+	jsonKeyPattern = regexp.MustCompile(`(?i)"(` + alternation + `)"\s*:\s*(?:"[^"]*"|\d+)`)
 	formKeyPattern = regexp.MustCompile(`(?i)\b(` + alternation + `)=[^&\s]*`)
 }
 
-// Scrub, bir değeri loglanmaya uygun hâle getirir: kart numarası
+// Scrub, bir değeri loglanmaya uygun hâle getirir. Kart numarası
 // biçimindeki dizgileri maskeler, gizli anahtarların değerlerini siler.
 //
-// Log kayıtları PCI-DSS kapsamında kart verisi barındıramaz; bu işlev
+// Log kayıtları PCI-DSS kapsamında kart verisi barındıramaz. Bu işlev
 // loglamanın kendisinin bir güvenlik açığına dönüşmesini engeller.
 //
-// İki katmanlı çalışır: anahtar adına göre (yapılandırılmış kayıtlar
+// İki katmanlı çalışır. Anahtar adına göre (yapılandırılmış kayıtlar
 // için) ve değerin biçimine göre (kart numarası gibi görünen her dizgi,
 // anahtarı ne olursa olsun maskelenir).
 //
 // map[string]any, map[string]string ve []any içeriklerini iç içe
-// gezer; anahtarsız duran değerler (dizi elemanları, çıplak dizgiler)
+// gezer. Anahtarsız duran değerler (dizi elemanları, çıplak dizgiler)
 // yalnızca biçimlerine göre denetlenir ve kart numarası biçimindeyse
 // maskelenir.
 //
 // Bu üç kapsayıcının dışındaki tipler (örneğin çağıranın kendi
-// yapıları) olduğu gibi döndürülür — yansımayla alan gezmek,
+// yapıları) olduğu gibi döndürülür. Yansımayla alan gezmek,
 // beklenmeyen tiplerde sessizce yanlış sonuç üretme riski taşır. Kendi
 // yapılarınızı loglamadan önce kayda çevirin.
 func Scrub(value any) any {
@@ -133,7 +141,7 @@ func Scrub(value any) any {
 	default:
 		// Anahtarsız değerler yalnızca biçimlerine göre denetlenir. Bir
 		// dizinin doğrudan içinde duran kart numarası da bu yoldan
-		// maskelenir; PHP ve Node sürümleri bu durumu kaçırıyordu çünkü
+		// maskelenir. PHP ve Node sürümleri bu durumu kaçırıyordu çünkü
 		// temizlemeyi yalnızca anahtarlı alanlara uyguluyorlardı.
 		if text := toString(typed); LooksLikeCardNumber(text) {
 			return MaskPAN(text)
@@ -189,7 +197,7 @@ func ScrubField(key, value string) string {
 // ScrubBody, ham bir gövdeyi (XML, JSON veya form-encoded) temizler.
 //
 // Gövde zaten kodlanmış olduğu için anahtar bazlı temizleme desenle
-// yapılır; ardından kart numarası biçimindeki tüm sayı dizileri
+// yapılır. Ardından kart numarası biçimindeki tüm sayı dizileri
 // maskelenir.
 func ScrubBody(body string) string {
 	if body == "" {
@@ -202,7 +210,7 @@ func ScrubBody(body string) string {
 // LooksLikeCardNumber, bir dizginin kart numarası olup olmadığını Luhn
 // algoritmasıyla belirler.
 //
-// Yalnızca hane sayısına bakmak yetmez: uzun sipariş numaraları, tutar
+// Yalnızca hane sayısına bakmak yetmez. Uzun sipariş numaraları, tutar
 // alanları ve zaman damgaları da uzun sayı dizileridir. Luhn denetimi
 // bu yanlış pozitifleri eler.
 func LooksLikeCardNumber(value string) bool {
@@ -221,7 +229,7 @@ func LooksLikeCardNumber(value string) bool {
 	return passesLuhn(digits)
 }
 
-// MaskPAN, kart numarasını maskeler: ilk altı ve son dört hane korunur.
+// MaskPAN, kart numarasını maskeler. İlk altı ve son dört hane korunur.
 func MaskPAN(pan string) string {
 	digits := digitsOf(pan)
 	length := len(digits)
@@ -242,7 +250,7 @@ func redactKnownKeysIn(body string) string {
 
 		opening, closing := groups[1], groups[3]
 
-		// Açılış ve kapanış etiketi farklıysa dokunulmaz: bu geçerli
+		// Açılış ve kapanış etiketi farklıysa dokunulmaz. Bu geçerli
 		// bir düğüm değildir ve etiketi yeniden kurmak gövdeyi bozar.
 		if !strings.EqualFold(opening, closing) {
 			return match
@@ -263,11 +271,12 @@ func redactKnownKeysIn(body string) string {
 
 func maskCardNumbersIn(body string) string {
 	return longDigitPattern.ReplaceAllStringFunc(body, func(match string) string {
-		if !passesLuhn(match) {
+		digits := digitsOf(match)
+		if !passesLuhn(digits) {
 			return match
 		}
 
-		return MaskPAN(match)
+		return MaskPAN(digits)
 	})
 }
 

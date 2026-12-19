@@ -2,31 +2,31 @@
 //
 // # Kimlik doğrulama
 //
-// Paratika form kodlu POST ile çalışır ve **istek imzası kullanmaz**;
-// kimlik her isteğe eklenen üç alanla doğrulanır: MERCHANT,
+// Paratika form kodlu POST ile çalışır ve **istek imzası kullanmaz**.
+// kimlik her isteğe eklenen üç alanla doğrulanır. MERCHANT,
 // MERCHANTUSER, MERCHANTPASSWORD. İmza yalnızca 3D dönüşünde vardır.
 //
 // # Oturum anahtarı
 //
-// Akış her modelde bir oturum anahtarıyla başlar:
+// Akış her modelde bir oturum anahtarıyla başlar.
 //
 //  1. ACTION=SESSIONTOKEN ile sepet ve müşteri bilgisi bildirilir,
 //     karşılığında sessionToken alınır.
-//  2. Ödeme modeline göre:
-//     - 3D Pay: tarayıcı sale3d ucuna POST eder; Paratika hem 3D
+//  2. Ödeme modeline göre.
+//     - 3D Pay. Tarayıcı sale3d ucuna POST eder. Paratika hem 3D
 //     doğrulamayı hem satışı yapar.
-//     - 3D Secure: tarayıcı auth3d ucuna POST eder; yalnızca kimlik
+//     - 3D Secure. Tarayıcı auth3d ucuna POST eder. Yalnızca kimlik
 //     doğrulanır, satış dönüşte ACTION=SALE ile aynı oturum üzerinden
 //     tamamlanır.
-//     - 3D Host: müşteri Paratika'nın ödeme sayfasına yönlendirilir.
-//     - NonSecure: kart bilgisiyle doğrudan ACTION=SALE.
+//     - 3D Host. Müşteri Paratika'nın ödeme sayfasına yönlendirilir.
+//     - NonSecure. Kart bilgisiyle doğrudan ACTION=SALE.
 //
 // # Dönüş imzasındaki tuzak
 //
-// Dönüşte iki imza alanı gelir ve biri tuzaktır: SD_SHA512 dokümanda
+// Dönüşte iki imza alanı gelir ve biri tuzaktır. SD_SHA512 dokümanda
 // "Deprecated / Legacy - Do not use!" olarak işaretlidir ama örnek
 // yanıtlarda önce göründüğü için yaygın biçimde yanlışlıkla
-// kullanılıyor. Bu sürücü güncel olanı, sdSha512'yi doğrular:
+// kullanılıyor. Bu sürücü güncel olanı, sdSha512'yi doğrular.
 //
 //	sdSha512 = sha512_hex(
 //	    merchantPaymentId|customerId|sessionToken|responseCode|random|secretKey
@@ -101,8 +101,8 @@ type Config struct {
 	PaymentAPIURL string
 
 	// Gateway3DURL (sale3d), Gateway3DAuthURL (auth3d) ve
-	// Gateway3DHostURL, tarayıcının yönlendirileceği uçların kökleridir;
-	// oturum anahtarı adresin sonuna eklenir. İlgili model kullanılacaksa
+	// Gateway3DHostURL, tarayıcının yönlendirileceği uçların kökleridir.
+	// Oturum anahtarı adresin sonuna eklenir. İlgili model kullanılacaksa
 	// zorunludur.
 	Gateway3DURL     string
 	Gateway3DAuthURL string
@@ -195,7 +195,7 @@ func (g *Gateway) CreatePayment(
 	}
 
 	// 3D Host'ta kart bilgisi de Paratika'da toplandığı için oturum
-	// anahtarı alınmadan kart istenmemeli; sırayı bozmamak adına kart
+	// anahtarı alınmadan kart istenmemeli. Sırayı bozmamak adına kart
 	// denetimi oturumdan önce yapılır.
 	var card *anadolupay.CardData
 
@@ -248,7 +248,7 @@ func (g *Gateway) PreAuthorize(
 // redirectBase, ödeme modeline karşılık gelen yönlendirme adresini
 // döndürür.
 //
-// 3D Pay tek adımda satışı da tamamlar; klasik 3D yalnızca kimlik
+// 3D Pay tek adımda satışı da tamamlar. Klasik 3D yalnızca kimlik
 // doğrular ve satış dönüşte yapılır. Bu yüzden iki farklı uç vardır.
 func (g *Gateway) redirectBase(model anadolupay.PaymentModel) (string, error) {
 	var (
@@ -372,6 +372,10 @@ func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "hash_mismatch",
@@ -388,9 +392,10 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	// auth3DToken yalnızca ayrık 3D doğrulama akışında döner; 3D Pay ve
-	// 3D Host modellerinde satışı Paratika kendisi tamamlar.
-	if driver.Pick(data.Payload, "auth3DToken") == "" {
+	// auth3DToken yokluğu tek başına 3D Pay kanıtı değildir (alan imzasızdır).
+	// Model sipariş bağlamında 3D Pay/3D Host olarak belirtilmemişse güvenli
+	// varsayım klasik 3D'dir ve satış provizyonuna gidilir.
+	if orderModel := driver.OrderPaymentModel(data); orderModel != "" && orderModel != anadolupay.Model3DSecure {
 		return anadolupay.VerificationResponse{
 			Success:   true,
 			PaymentID: paymentIDOf(data.Payload, ""),
@@ -493,8 +498,8 @@ func (g *Gateway) Cancel(
 
 // Capture, ön provizyonu tahsile dönüştürür.
 //
-// Paratika kapamayı sanal POS işlem numarasıyla (pgTranId) da yapabilir;
-// o numara metadata["pg_tran_id"] ile bildirilir. Bildirilmezse sipariş
+// Paratika kapamayı sanal POS işlem numarasıyla (pgTranId) da yapabilir.
+// O numara metadata["pg_tran_id"] ile bildirilir. Bildirilmezse sipariş
 // numarası kullanılır.
 func (g *Gateway) Capture(
 	ctx context.Context,
@@ -524,8 +529,8 @@ func (g *Gateway) Capture(
 
 // Status, siparişin güncel durumunu sorgular.
 //
-// Paratika bir sipariş numarasına ait **tüm** işlemleri döndürür: satış,
-// iade, iptal. Bu yüzden tek bir kayda bakmak yanıltıcıdır — iade
+// Paratika bir sipariş numarasına ait **tüm** işlemleri döndürür. Satış,
+// iade, iptal. Bu yüzden tek bir kayda bakmak yanıltıcıdır. İade
 // edilmiş bir satışın kendi kaydı hâlâ AP (onaylandı) görünür.
 func (g *Gateway) Status(
 	ctx context.Context,
@@ -559,7 +564,7 @@ func (g *Gateway) Status(
 
 		if primaryTypes[transactionType] {
 			// Aynı sipariş için birden çok satış kaydı olabilir (başarısız
-			// denemeler); onaylananı yeğ tutuyoruz.
+			// denemeler). Onaylananı yeğ tutuyoruz.
 			if primary == nil || (settled && driver.Pick(primary, "transactionStatus") != "AP") {
 				primary = transaction
 			}
@@ -639,7 +644,7 @@ func resolveStatus(
 		return anadolupay.StatusCancelled
 	}
 
-	// Kısmi iade siparişi "iade edildi" yapmaz; ödeme ayakta kalır.
+	// Kısmi iade siparişi "iade edildi" yapmaz. Ödeme ayakta kalır.
 	if refunded > 0 && paid != nil && refunded >= paid.MinorUnits() {
 		return anadolupay.StatusRefunded
 	}
@@ -706,7 +711,7 @@ func (g *Gateway) BinLookup(
 // InstallmentOptions, taksit seçeneklerini sorgular.
 //
 // Paratika taksitleri üye işyerinin tanımlı sanal POS'ları bazında
-// döndürür; aynı taksit sayısı birden çok POS'ta bulunabildiği için
+// döndürür. Aynı taksit sayısı birden çok POS'ta bulunabildiği için
 // liste POS adıyla birlikte düzleştirilir.
 func (g *Gateway) InstallmentOptions(
 	ctx context.Context,
@@ -747,7 +752,7 @@ func (g *Gateway) InstallmentOptions(
 			count := driver.Pick(row, "count")
 
 			// Tek çekim NOT_ON_US gibi sayısal olmayan değerlerle de
-			// bildiriliyor; taksit seçeneği olarak anlamsızdır.
+			// bildiriliyor. Taksit seçeneği olarak anlamsızdır.
 			if !digitsOnly.MatchString(count) {
 				continue
 			}
@@ -790,7 +795,7 @@ func (g *Gateway) post(ctx context.Context, fields map[string]string) (map[strin
 
 // orderItems, sepet satırlarını üretir.
 //
-// Paratika JSON taşıyan alanları **URL kodlanmış** bekler; form gövdesi
+// Paratika JSON taşıyan alanları **URL kodlanmış** bekler. Form gövdesi
 // zaten kodlandığı için değer iki kez kodlanmış olur. Bu, resmî Java
 // örneğindeki davranıştır ve EXTRA alanının dokümantasyonunda açıkça
 // belirtilir.
@@ -802,7 +807,7 @@ func orderItems(data anadolupay.CreatePaymentData) (string, error) {
 			"productCode": data.OrderID,
 			"name":        itemName(data),
 			"quantity":    1,
-			// Tutar sayı olarak gider; ondalık dizgiyi json.Number ile
+			// Tutar sayı olarak gider. Ondalık dizgiyi json.Number ile
 			// taşımak kayan nokta gösterimini (199.9000000001) engeller.
 			"amount": json.Number(data.Amount.DecimalString()),
 		}}
@@ -830,7 +835,7 @@ func itemName(data anadolupay.CreatePaymentData) string {
 // percentEncode, değeri JavaScript'in encodeURIComponent'ine denk
 // biçimde kodlar.
 //
-// url.QueryEscape boşluğu artı işaretine çeviriyor; Paratika değeri
+// url.QueryEscape boşluğu artı işaretine çeviriyor. Paratika değeri
 // sorgu dizgisi olarak değil gövde alanı olarak çözdüğü için artı
 // boşluğa dönüşmez ve sepet adlarında bozulmaya yol açar.
 func percentEncode(value string) string {

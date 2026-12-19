@@ -83,6 +83,7 @@ hata sözleşmesine oturtmaktı.
 | Albaraka PosNet V1 | `gateway/posnetv1` | Durum, iptal, ön provizyon |
 | Paratika | `gateway/paratika` | Durum, iptal, ön provizyon, BIN, taksit, hareket dökümü |
 | Craftgate | `gateway/craftgate` | Durum, ön provizyon, BIN, taksit, hareket dökümü, webhook imzası |
+| Stripe | `gateway/stripe` | Durum, iptal, ön provizyon, webhook imzası (gerçek hesapla denenmedi) |
 
 ### Hangi banka hangi sürücüde
 
@@ -121,6 +122,7 @@ sayısı banka sayısından az. Banka adı yapılandırmada veriliyor.
 | Tami | — | `gateway/tami` |
 | Paratika (Payten) | çoklu sanal POS | `gateway/paratika` |
 | Craftgate | çoklu sanal POS | `gateway/craftgate` |
+| Stripe | küresel ödeme platformu | `gateway/stripe` |
 
 Üç ayrıntı tabloda görünmüyor:
 
@@ -754,6 +756,23 @@ iade edileceğini paket kendi başına seçemiyor.
 
 Gün içi iptal ayrı bir uç değil — platform mutabakata girmemiş işlemi
 kendisi iptal olarak geçiyor. Bu yüzden sürücü `Canceller` uygulamıyor.
+
+### Stripe
+
+```go
+gateway, err := stripe.New(stripe.Config{
+	SecretKey:     os.Getenv("STRIPE_SECRET_KEY"),
+	WebhookSecret: os.Getenv("STRIPE_WEBHOOK_SECRET"),
+	APIVersion:    os.Getenv("STRIPE_API_VERSION"),
+})
+```
+
+Stripe sürücüsü sıfır harici bağımlılıkla doğrudan Stripe REST API'si
+üzerinden çalışır. Yalnızca barındırılan ödeme sayfası (`Model3DHost`)
+desteklenir. Ön provizyonda (`capture_method=manual`) tamamlanmış oturum
+`unpaid` dönse de `Verify()` bağlı `PaymentIntent` kaydının
+`requires_capture` olduğunu sunucudan teyit eder. Gerçek Stripe test
+hesabıyla henüz denenmemiştir.
 
 ### Sahte geçit
 

@@ -12,7 +12,7 @@ import (
 
 const driverName = "garanti"
 
-// upperSHA512, Garanti'nin beklediği biçimde özet üretir: onaltılık ve
+// upperSHA512, Garanti'nin beklediği biçimde özet üretir. Onaltılık ve
 // BÜYÜK harf. Küçük harfli bir özet imza denetimini her zaman düşürür.
 func upperSHA512(value string) string {
 	sum := sha512.Sum512([]byte(value))
@@ -27,13 +27,13 @@ func upperSHA1(value string) string {
 	return strings.ToUpper(hex.EncodeToString(sum[:]))
 }
 
-// securityData, imzaların ikinci bileşenidir:
+// securityData, imzaların ikinci bileşenidir.
 //
 //	sha1(şifre + terminal numarasının dokuz haneye sıfır dolgulusu)
 //
 // İptal ve iade işlemlerinde normal şifre yerine iade şifresi
 // kullanılır. Bu ayrım kolay atlanıyor ve atlandığında yalnızca
-// iade/iptal istekleri imza hatası verir — satış çalıştığı için sorun
+// iade/iptal istekleri imza hatası verir. Satış çalıştığı için sorun
 // üretime kadar görünmez.
 func (g *Gateway) securityData(transactionType string) string {
 	password := g.password
@@ -57,7 +57,7 @@ func padTerminal(terminalID string) string {
 // create3DHash, 3D formunun imzasını üretir.
 //
 // Alanlar aralarında ayraç olmadan, sabit bir sırada birleştirilir.
-// Sıra bankaca belirlenmiştir; değiştirmek imzayı bozar.
+// Sıra bankaca belirlenmiştir. Değiştirmek imzayı bozar.
 func (g *Gateway) create3DHash(fields formFields) string {
 	return upperSHA512(strings.Join([]string{
 		fields.TerminalID,
@@ -75,7 +75,7 @@ func (g *Gateway) create3DHash(fields formFields) string {
 
 // createRequestHash, XML isteğinin Terminal.HashData alanını üretir.
 //
-// İmzaya yalnızca beş alan ve securityData girer; isteğin geri kalanı
+// İmzaya yalnızca beş alan ve securityData girer. İsteğin geri kalanı
 // imzalanmaz. Bayi kodunun imza hesaplandıktan sonra eklenebilmesinin
 // nedeni budur.
 func (g *Gateway) createRequestHash(
@@ -94,7 +94,7 @@ func (g *Gateway) createRequestHash(
 // checkCallbackHash, dönüş imzasını doğrular.
 //
 // Garanti imzaya giren alanların adlarını dönüşün hashparams alanında
-// iki nokta ile ayırarak bildirir; imza o alanların değerlerinin sırayla
+// iki nokta ile ayırarak bildirir. İmza o alanların değerlerinin sırayla
 // birleştirilmesiyle hesaplanır.
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 	incoming := driver.Pick(payload, "hash")
@@ -104,13 +104,29 @@ func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 		return false
 	}
 
+	// Zorunlu alan kümesi Garanti banka dönüş şemasına dayanır. Gerçek
+	// hashparams listesinde sipariş numarası `oid` adıyla yer alır.
+	fields, ok := driver.ParseSignedFields(
+		parameters,
+		":",
+		[][]string{{"oid", "orderid"}, {"mdstatus"}, {"procreturncode"}},
+		[]string{"hash", "hashparams"},
+	)
+	if !ok {
+		return false
+	}
+
+	// İmza `oid` üzerinden hesaplanırken sürücü sipariş numarasını `orderid`
+	// alanından okur. İkisi birlikte gelip farklılaşırsa doğrulama reddedilir.
+	oid := driver.Pick(payload, "oid")
+	orderID := driver.Pick(payload, "orderid")
+	if oid != "" && orderID != "" && oid != orderID {
+		return false
+	}
+
 	var values strings.Builder
 
-	for _, field := range strings.Split(parameters, ":") {
-		if field == "" {
-			continue
-		}
-
+	for _, field := range fields {
 		values.WriteString(driver.Pick(payload, field))
 	}
 

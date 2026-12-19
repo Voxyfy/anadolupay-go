@@ -2,22 +2,22 @@
 // sunar.
 //
 // Akbank'ın Asseco tabanlı eski sanal POS'unun yerini alan REST/JSON
-// API'sidir; eski kurulum NestPay ailesinde yaşar (bkz. gateway/asseco).
+// API'sidir. Eski kurulum NestPay ailesinde yaşar (bkz. gateway/asseco).
 //
 // # İmzalar
 //
-// İki imza vardır ve ikisi de hmac-sha512 + base64 üretir:
+// İki imza vardır ve ikisi de hmac-sha512 + base64 üretir.
 //
 //   - Her API isteği, gövdenin **tamamı** üzerinden hesaplanan auth-hash
 //     başlığıyla imzalanır. Gövde bir kez kodlanır ve aynı baytlar hem
 //     imzada hem istekte kullanılır.
-//   - 3D formu ayrı bir imza kullanır: 22 alan sabit bir sırada,
+//   - 3D formu ayrı bir imza kullanır. 22 alan sabit bir sırada,
 //     ayraçsız birleştirilir. Kullanılmayan alanlar boş dizgi olarak
 //     imzaya girer, atlanmaz.
 //
 // # Durum sorgusu yok
 //
-// Akbank'ın yeni API'si tekil sipariş durumu sorgusu sunmuyor; bunun
+// Akbank'ın yeni API'si tekil sipariş durumu sorgusu sunmuyor. Bunun
 // yerine hareket dökümü döndürüyor. Bu yüzden sürücü StatusQuerier
 // uygulamaz ve siparişin son durumu dökümden okunur.
 //
@@ -107,7 +107,7 @@ type Config struct {
 	// için zorunlu.
 	Gateway3DURL string
 
-	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır; verilmezse
+	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır. Verilmezse
 	// "TR".
 	Lang string
 
@@ -131,7 +131,7 @@ type Gateway struct {
 	verifyHash     bool
 	transport      *transport.Client
 
-	// now, zaman damgasının kaynağıdır; testlerin damgayı
+	// now, zaman damgasının kaynağıdır. Testlerin damgayı
 	// sabitleyebilmesi için alan olarak tutulur.
 	now func() time.Time
 }
@@ -289,7 +289,7 @@ func (g *Gateway) formFields(data anadolupay.CreatePaymentData) (map[string]stri
 // create3DHash, 3D formunun imzasını üretir.
 //
 // Alanlar sabit sırada, ayraçsız birleştirilir. Formda bulunmayan
-// alanlar boş dizgi olarak imzaya girer — atlanırsa imza tutmaz.
+// alanlar boş dizgi olarak imzaya girer. Atlanırsa imza tutmaz.
 func (g *Gateway) create3DHash(fields map[string]string) string {
 	var builder strings.Builder
 
@@ -305,6 +305,10 @@ func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "hash_mismatch",
@@ -322,8 +326,8 @@ func (g *Gateway) Verify(
 	}
 
 	// 3D Pay ve 3D Host modellerinde provizyon banka tarafında
-	// tamamlanır; sonuç dönüşte gelir.
-	if !requiresProvision(data.Payload) {
+	// tamamlanır. Sonuç dönüşte gelir.
+	if !requiresProvision(data) {
 		return anadolupay.VerificationResponse{
 			Success:   true,
 			PaymentID: orderIDOf(data.Payload),
@@ -332,12 +336,53 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	currency, _ := strconv.Atoi(driver.Pick(data.Payload, "currencyCode"))
+	amount := driver.Pick(data.Payload, "amount")
+	currencyRaw := driver.Pick(data.Payload, "currencyCode")
+	installmentRaw := driver.Pick(data.Payload, "installCount")
+
+	if orderMoney, ok, err := driver.OrderMoney(data); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	} else if ok {
+		expectedAmount := orderMoney.DecimalString()
+		if err := driver.AssertOrderFieldMatches(driverName, "amount", expectedAmount, amount); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		amount = expectedAmount
+	}
+
+	if orderCurrency := data.OrderString("currency"); orderCurrency != "" {
+		expectedCurrency, err := anadolupay.CurrencyNumeric(orderCurrency)
+		if err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		if err := driver.AssertOrderFieldMatches(driverName, "currencyCode", expectedCurrency, currencyRaw); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		currencyRaw = expectedCurrency
+	}
+
+	if orderInstallment, ok := driver.OrderInstallment(data); ok {
+		if orderInstallment < 1 {
+			orderInstallment = 1
+		}
+
+		expectedInstallment := strconv.Itoa(orderInstallment)
+		if err := driver.AssertOrderFieldMatches(driverName, "installCount", expectedInstallment, installmentRaw); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		installmentRaw = expectedInstallment
+	}
+
+	currency, _ := strconv.Atoi(currencyRaw)
 	if currency == 0 {
 		currency = 949
 	}
 
-	installment, _ := strconv.Atoi(driver.Pick(data.Payload, "installCount"))
+	installment, _ := strconv.Atoi(installmentRaw)
 	if installment < 1 {
 		installment = 1
 	}
@@ -355,7 +400,7 @@ func (g *Gateway) Verify(
 	}
 
 	body.Transaction = &transactionDetails{
-		Amount:       driver.Pick(data.Payload, "amount"),
+		Amount:       amount,
 		CurrencyCode: currency,
 		MotoInd:      &motoInd,
 		InstallCount: &installment,
@@ -391,7 +436,7 @@ func (g *Gateway) Verify(
 // checkCallbackHash, dönüş imzasını doğrular.
 //
 // İmzaya giren alanların adları hashParams alanında **artı** ile
-// ayrılarak bildirilir; diğer bankaların iki noktalı biçiminden farklı.
+// ayrılarak bildirilir. Diğer bankaların iki noktalı biçiminden farklı.
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 	incoming := driver.Pick(payload, "hash")
 	parameters := driver.Pick(payload, "hashParams")
@@ -400,13 +445,20 @@ func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 		return false
 	}
 
+	// Zorunlu alan kümesi Akbank POS banka dönüş şemasına dayanır.
+	fields, ok := driver.ParseSignedFields(
+		parameters,
+		"+",
+		[][]string{{"orderid"}, {"mdstatus"}, {"responsecode"}, {"amount"}},
+		[]string{"hash", "hashparams"},
+	)
+	if !ok {
+		return false
+	}
+
 	var values strings.Builder
 
-	for _, field := range strings.Split(parameters, "+") {
-		if field == "" {
-			continue
-		}
-
+	for _, field := range fields {
 		values.WriteString(driver.Pick(payload, field))
 	}
 
@@ -484,7 +536,7 @@ func (g *Gateway) nonSecurePayment(
 
 // Refund, tam veya kısmi iade yapar.
 //
-// Akbank tutarsız iade kabul etmez; tutar verilmezse sipariş üzerinde
+// Akbank tutarsız iade kabul etmez. Tutar verilmezse sipariş üzerinde
 // işlem yapılabilecek kalan tutar hareket dökümünden hesaplanır.
 func (g *Gateway) Refund(
 	ctx context.Context,
@@ -630,7 +682,7 @@ func (g *Gateway) SupportedRecurringFrequencies() []anadolupay.RecurringFrequenc
 // hareket dökümünden hesaplar.
 //
 // Satış ve ön provizyon kayıtları eklenir, iade ve iptaller düşülür.
-// Akbank tutarsız iade kabul etmediği için bu hesap gerekiyor: alan
+// Akbank tutarsız iade kabul etmediği için bu hesap gerekiyor. Alan
 // sıfır gittiğinde banka "Hatalı Tutar" döndürüyor.
 func (g *Gateway) remainingAmount(ctx context.Context, orderID string) (anadolupay.Money, error) {
 	history, err := g.OrderHistory(ctx, orderID, nil)
@@ -698,7 +750,7 @@ func (g *Gateway) newRequest(txnCode, orderID string) (request, error) {
 
 // post, isteği auth-hash başlığıyla imzalayıp gönderir.
 //
-// İmza gövdenin tam olarak gönderilen hâli üzerinden hesaplanır; gövde
+// İmza gövdenin tam olarak gönderilen hâli üzerinden hesaplanır. Gövde
 // bir kez kodlanır ve aynı baytlar hem imzada hem istekte kullanılır.
 func (g *Gateway) post(ctx context.Context, body request) (map[string]any, error) {
 	encoded, err := json.Marshal(body)
@@ -742,8 +794,18 @@ func (g *Gateway) language(lang string) string {
 
 // requiresProvision, dönüşten sonra ayrı bir provizyon isteği gerekip
 // gerekmediğini bildirir.
-func requiresProvision(payload map[string]any) bool {
-	switch driver.Pick(payload, "paymentModel") {
+func requiresProvision(data anadolupay.VerifyPaymentData) bool {
+	if orderModel := driver.OrderPaymentModel(data); orderModel != "" {
+		return orderModel == anadolupay.Model3DSecure
+	}
+
+	// İmzasız eklenmiş bir model alanıyla provizyonun atlanmasını önlemek için
+	// alan yalnızca imzalı listede yer alıyorsa dikkate alınır.
+	if !driver.IsFieldSigned(data.Payload, "hashParams", "+", "paymentModel") {
+		return true
+	}
+
+	switch driver.Pick(data.Payload, "paymentModel") {
 	case "3D_PAY", "3D_PAY_HOSTING":
 		return false
 	default:
@@ -778,7 +840,7 @@ func numericCurrency(amount anadolupay.Money) (int, error) {
 // döndürür.
 //
 // Akbank bu işlemleri banka referansıyla (rrn) değil sipariş
-// numarasıyla eşler; yanlışı gönderildiğinde "VPS-1007 Orjinal İşlem
+// numarasıyla eşler. Yanlışı gönderildiğinde "VPS-1007 Orjinal İşlem
 // bulunamadı" döner.
 func reversalOrderID(data anadolupay.RefundPaymentData) string {
 	if orderID := data.MetaString("order_id"); orderID != "" {

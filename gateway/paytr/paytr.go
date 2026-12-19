@@ -1,18 +1,18 @@
 // Package paytr, PayTR ödeme kuruluşu sürücüsünü sunar.
 //
-// PayTR bir banka değil ödeme kuruluşudur: tüm bankaların kartlarını
+// PayTR bir banka değil ödeme kuruluşudur. Tüm bankaların kartlarını
 // tek entegrasyonla kabul eder. Protokolü form kodlu istekler ve JSON
 // yanıtlar üzerine kuruludur.
 //
 // # İmza
 //
-// Her istek paytr_token alanıyla imzalanır:
+// Her istek paytr_token alanıyla imzalanır.
 //
 //	paytr_token = base64(hmac_sha256(ilgili alanlar + merchant_salt, merchant_key))
 //
 // İmzaya giren alanlar ve sıraları uca göre değişir ve sabittir. Bu
-// sürücüde imzalanan dizgi her uç için alan alan, adlarıyla kurulur;
-// alanların bir haritadan sırasıyla okunmasına dayanmaz. Go'da harita
+// sürücüde imzalanan dizgi her uç için alan alan, adlarıyla kurulur.
+// Alanların bir haritadan sırasıyla okunmasına dayanmaz. Go'da harita
 // gezinme sırası rastgeledir ve buna dayanan bir imza çağrıdan çağrıya
 // değişerek işlemleri rastgele reddettirirdi.
 package paytr
@@ -37,7 +37,7 @@ import (
 
 // Sürücünün uyduğu sözleşmeler derleme zamanında denetlenir.
 //
-// PayTR iptal (void) işlemi sunmaz: gün sonu öncesi bile olsa tek
+// PayTR iptal (void) işlemi sunmaz. Gün sonu öncesi bile olsa tek
 // seçenek iadedir. Bu yüzden Canceller uygulanmaz.
 var (
 	_ anadolupay.Gateway             = (*Gateway)(nil)
@@ -76,7 +76,7 @@ type Config struct {
 	//
 	// Sıfır değeri (false) doğrulamanın açık olduğu güvenli durumdur.
 	// Kapatıldığında sahte bir bildirimi gerçeğinden ayırmanın yolu
-	// kalmaz; yalnızca imzayı taklit edemeyen test kurulumlarında
+	// kalmaz. Yalnızca imzayı taklit edemeyen test kurulumlarında
 	// açılmalıdır.
 	DisableHashVerification bool
 
@@ -102,7 +102,7 @@ type Gateway struct {
 }
 
 // New, yapılandırmadan bir PayTR geçidi üretir. Zorunlu alanlardan biri
-// eksikse hata döner: eksik kimlik bilgisiyle kurulan bir geçit ilk
+// eksikse hata döner. Eksik kimlik bilgisiyle kurulan bir geçit ilk
 // ödemede anlaşılmaz bir imza hatasıyla başarısız olur.
 func New(config Config) (*Gateway, error) {
 	missing := make([]string, 0, 3)
@@ -162,7 +162,7 @@ func New(config Config) (*Gateway, error) {
 // CreatePayment, ödemeyi başlatır.
 //
 // 3D modellerinde müşteri tarayıcısının PayTR'ye POST edeceği imzalı
-// form alanları döner; kart alanları da bu forma dâhildir, yani kart
+// form alanları döner. Kart alanları da bu forma dâhildir, yani kart
 // verisi satıcı sunucusundan geçer. 3D'siz modelde (ModelNonSecure)
 // istek doğrudan sunucudan atılır ve sonuç eş zamanlı döner.
 func (g *Gateway) CreatePayment(
@@ -242,13 +242,17 @@ func (g *Gateway) nonSecurePayment(
 
 // Verify, PayTR bildirimini doğrular.
 //
-// PayTR provizyonu kendisi tamamlar; bu yüzden 3D dönüşünden sonra ayrı
+// PayTR provizyonu kendisi tamamlar. Bu yüzden 3D dönüşünden sonra ayrı
 // bir provizyon isteği yoktur. Doğrulama imza kontrolünden ve durum
 // okumasından oluşur.
 func (g *Gateway) Verify(
 	_ context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "hash_mismatch",
@@ -273,7 +277,7 @@ func (g *Gateway) Verify(
 
 // checkCallbackHash, bildirim imzasını doğrular.
 //
-// İmzalanan dizgi ödeme isteğindekinden farklıdır:
+// İmzalanan dizgi ödeme isteğindekinden farklıdır.
 //
 //	merchant_oid + merchant_salt + status + total_amount
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
@@ -289,24 +293,25 @@ func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 			driver.Pick(payload, "total_amount"),
 	)
 
-	// Sabit süreli karşılaştırma: imzayı bayt bayt sızdıran bir
+	// Sabit süreli karşılaştırma. İmzayı bayt bayt sızdıran bir
 	// karşılaştırma, saldırganın doğru imzayı deneyerek bulmasına
 	// olanak verir.
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(incoming)) == 1
 }
 
-// Refund, tam veya kısmi iade yapar.
-//
-// Tutar verilmezse sıfır gönderilir; PayTR bunu tam iade olarak
-// değerlendirir.
+// Refund, tam veya kısmi iade yapar. Tutar zorunludur.
 func (g *Gateway) Refund(
 	ctx context.Context,
 	data anadolupay.RefundPaymentData,
 ) (anadolupay.RefundResponse, error) {
-	amount := "0.00"
-	if data.Amount != nil {
-		amount = data.Amount.DecimalString()
+	if data.Amount == nil {
+		return anadolupay.RefundResponse{}, anadolupay.PaymentFailedError(
+			"PayTR iade işlemi için tutar zorunludur",
+			map[string]any{"driver": driverName, "orderId": data.PaymentID},
+		)
 	}
+
+	amount := data.Amount.DecimalString()
 
 	fields := map[string]string{
 		"merchant_id":   g.merchantID,
@@ -378,7 +383,7 @@ func (g *Gateway) Status(
 		result.Amount = &amount
 	}
 
-	// Eşleme saf bir kod aramasından fazlası: iade edilmiş bir sipariş
+	// Eşleme saf bir kod aramasından fazlası. İade edilmiş bir sipariş
 	// PayTR tarafında hâlâ "success" bildirir, iade yalnızca
 	// returned_amount alanından anlaşılır. Bu yüzden sözlük yerine
 	// burada, bir arada değerlendiriliyor.
@@ -403,7 +408,7 @@ func (g *Gateway) Status(
 // BinLookup, kartın ilk hanelerinden bankasını, markasını ve tipini
 // sorgular.
 //
-// Bu uç farklı bir imza şeması kullanır: BIN öne, üye işyeri numarası
+// Bu uç farklı bir imza şeması kullanır. BIN öne, üye işyeri numarası
 // arkaya gelir.
 func (g *Gateway) BinLookup(
 	ctx context.Context,
@@ -445,8 +450,8 @@ func (g *Gateway) BinLookup(
 // InstallmentOptions, taksit oranlarını sorgular ve müşterinin ödeyeceği
 // tutarları hesaplar.
 //
-// PayTR tutar değil komisyon oranı döner; toplam tutar oran uygulanarak
-// bulunur. bin dikkate alınmaz: bu uç tüm kartlar için geçerli oran
+// PayTR tutar değil komisyon oranı döner. Toplam tutar oran uygulanarak
+// bulunur. bin dikkate alınmaz. Bu uç tüm kartlar için geçerli oran
 // tablosunu döndürür.
 func (g *Gateway) InstallmentOptions(
 	ctx context.Context,
@@ -511,7 +516,7 @@ func (g *Gateway) InstallmentOptions(
 // gövdeyi döndürür.
 //
 // PayTR bildirimin işlendiğini yalnızca düz metin "OK" yanıtıyla kabul
-// eder; başka bir gövde dönerse bildirimi saatlerce yeniden gönderir.
+// eder. Başka bir gövde dönerse bildirimi saatlerce yeniden gönderir.
 func (g *Gateway) WebhookAcknowledgement(handled bool) string {
 	if handled {
 		return "OK"
@@ -579,7 +584,7 @@ func (g *Gateway) paymentFields(
 }
 
 // paymentTokenFields, ödeme imzasına giren alanların sırasıdır. Sıra
-// PayTR tarafından sabitlenmiştir; değiştirmek imzayı bozar.
+// PayTR tarafından sabitlenmiştir. Değiştirmek imzayı bozar.
 var paymentTokenFields = []string{
 	"merchant_id",
 	"user_ip",
@@ -608,7 +613,7 @@ func (g *Gateway) paymentToken(fields map[string]string) string {
 
 // basket, sepet içeriğini PayTR'nin beklediği base64 JSON biçimine
 // çevirir. Metadata'da sepet verilmemişse tek satırlık bir sepet
-// üretilir; PayTR alanı boş bırakılmasına izin vermez.
+// üretilir. PayTR alanı boş bırakılmasına izin vermez.
 func (g *Gateway) basket(data anadolupay.CreatePaymentData) (string, error) {
 	items, ok := data.Metadata["basket"].([]any)
 
@@ -629,7 +634,7 @@ func (g *Gateway) basket(data anadolupay.CreatePaymentData) (string, error) {
 	return base64.StdEncoding.EncodeToString(encoded), nil
 }
 
-// sign, PayTR imzasını üretir: base64(hmac_sha256(value, merchant_key)).
+// sign, PayTR imzasını üretir. base64(hmac_sha256(value, merchant_key)).
 func (g *Gateway) sign(value string) string {
 	mac := hmac.New(sha256.New, []byte(g.merchantKey))
 	mac.Write([]byte(value))
@@ -637,7 +642,7 @@ func (g *Gateway) sign(value string) string {
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// payTRCurrency, para birimini PayTR'nin adlandırmasına çevirir: TRY
+// payTRCurrency, para birimini PayTR'nin adlandırmasına çevirir. TRY
 // yerine TL bekler.
 func payTRCurrency(currency string) string {
 	code := strings.ToUpper(currency)

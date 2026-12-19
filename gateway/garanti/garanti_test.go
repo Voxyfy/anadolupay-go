@@ -169,7 +169,7 @@ func TestNewEksikYapilandirma(t *testing.T) {
 	}
 }
 
-// Tanınmayan bayi yerleşimi baştan reddedilmeli: yazım hatası olan bir
+// Tanınmayan bayi yerleşimi baştan reddedilmeli. Yazım hatası olan bir
 // yol sessizce yanlış düğüm yaratır ve işlem 0809 ile reddedilir.
 func TestNewTaninmayanBayiYerlesimi(t *testing.T) {
 	_, err := New(Config{
@@ -195,7 +195,7 @@ func TestNewTaninmayanBayiYerlesimi(t *testing.T) {
 func TestSecurityData(t *testing.T) {
 	gateway := newGateway(t)
 
-	// 30691297 sekiz hane; dokuza tamamlanmalı.
+	// 30691297 sekiz hane. Dokuza tamamlanmalı.
 	if got := padTerminal(testTerminalID); got != "030691297" {
 		t.Errorf("terminal dolgusu = %q, beklenen 030691297", got)
 	}
@@ -208,7 +208,7 @@ func TestSecurityData(t *testing.T) {
 }
 
 // İptal ve iade işlemlerinde normal şifre yerine iade şifresi
-// kullanılır. Atlanırsa yalnızca iade/iptal imza hatası verir; satış
+// kullanılır. Atlanırsa yalnızca iade/iptal imza hatası verir. Satış
 // çalıştığı için sorun üretime kadar görünmez.
 func TestSecurityDataIadeSifresi(t *testing.T) {
 	gateway, err := New(Config{
@@ -273,7 +273,7 @@ func TestCreatePayment3DForm(t *testing.T) {
 		"terminalmerchantid":    testMerchantID,
 		"terminalid":            testTerminalID,
 		"txntype":               "sales",
-		// Garanti tutarı kuruş cinsinden tam sayı bekler: 1,99 TL => 199.
+		// Garanti tutarı kuruş cinsinden tam sayı bekler. 1,99 TL => 199.
 		"txnamount":           "199",
 		"txncurrencycode":     "949",
 		"txninstallmentcount": "",
@@ -372,7 +372,7 @@ func TestTestModu(t *testing.T) {
 	}
 }
 
-// Bayi kodu varsayılan olarak Terminal düğümüne yazılır; B2B dokümanı
+// Bayi kodu varsayılan olarak Terminal düğümüne yazılır. B2B dokümanı
 // yerini böyle tanımlıyor.
 func TestBayiKoduTerminalDuguemunde(t *testing.T) {
 	gateway, captured := stub(t, Config{SubMerchantID: "BAYI001"}, func(request map[string]any) string {
@@ -429,7 +429,7 @@ func TestBayiKoduKokte(t *testing.T) {
 	}
 }
 
-// Bayi kodunun eklenmesi imzayı değiştirmemeli: imza sabit beş alan
+// Bayi kodunun eklenmesi imzayı değiştirmemeli. İmza sabit beş alan
 // üzerinden hesaplanıyor.
 func TestBayiKoduImzayiEtkilemez(t *testing.T) {
 	withSub, captured := stub(t, Config{SubMerchantID: "BAYI001"}, func(request map[string]any) string {
@@ -572,7 +572,10 @@ func callbackPayload(fields map[string]any) map[string]any {
 	}
 
 	// Garanti imzaya giren alan adlarını hashparams alanında bildirir.
-	params := "orderid:txnamount:txncurrencycode:mdstatus"
+	if _, ok := payload["procreturncode"]; !ok {
+		payload["procreturncode"] = "00"
+	}
+	params := "orderid:txnamount:txncurrencycode:mdstatus:procreturncode"
 	payload["hashparams"] = params
 
 	values := ""
@@ -620,7 +623,7 @@ func TestVerify3DSecureProvizyonIster(t *testing.T) {
 	}
 }
 
-// 3D Pay modelinde banka provizyonu form gönderiminden tamamlar; ek
+// 3D Pay modelinde banka provizyonu form gönderiminden tamamlar. Ek
 // istek atılmamalı.
 func TestVerify3DPayProvizyonIstemez(t *testing.T) {
 	gateway, captured := stub(t, Config{}, func(request map[string]any) string {
@@ -633,6 +636,7 @@ func TestVerify3DPayProvizyonIstemez(t *testing.T) {
 			"procreturncode":        "00",
 			"transid":               "TRX5",
 		}),
+		Order: map[string]any{"payment_model": anadolupay.Model3DPay},
 	})
 	if err != nil {
 		t.Fatalf("beklenmeyen hata: %v", err)
@@ -647,7 +651,7 @@ func TestVerify3DPayProvizyonIstemez(t *testing.T) {
 	}
 }
 
-// Garanti'de mdstatus 1-4 arası başarılı sayılır; 2-4 yarı güvenli
+// Garanti'de mdstatus 1-4 arası başarılı sayılır. 2-4 yarı güvenli
 // akışlardır.
 func TestVerifyMdStatus(t *testing.T) {
 	for _, mdStatus := range []string{"1", "2", "3", "4"} {
@@ -726,7 +730,7 @@ func TestVerifyHashParamsEksik(t *testing.T) {
 	}
 }
 
-// İade referansı olmadan istek atılmamalı: banka iadeyi orijinal
+// İade referansı olmadan istek atılmamalı. Banka iadeyi orijinal
 // işlemin referansıyla eşliyor.
 func TestRefundReferansZorunlu(t *testing.T) {
 	gateway, captured := stub(t, Config{}, func(request map[string]any) string {
@@ -911,7 +915,7 @@ func TestStatus(t *testing.T) {
 	}
 }
 
-// Ön provizyonda tahsil tutarı sıfır gelir; gerçek tutar PreAuthAmount
+// Ön provizyonda tahsil tutarı sıfır gelir. Gerçek tutar PreAuthAmount
 // alanındadır.
 func TestStatusOnProvizyonTutari(t *testing.T) {
 	gateway, _ := stub(t, Config{}, func(request map[string]any) string {

@@ -1,15 +1,15 @@
 // Package asseco, Asseco/Payten NestPay (eski adıyla EST) sanal POS
 // sürücüsünü sunar.
 //
-// Türkiye'de en yaygın sanal POS altyapısıdır: Akbank, İş Bankası,
+// Türkiye'de en yaygın sanal POS altyapısıdır. Akbank, İş Bankası,
 // Ziraat Bankası, Halkbank, QNB Finansbank, TEB, Şekerbank, Anadolubank
-// ve ING aynı protokolü kullanır. Bu yüzden sürücü jeneriktir — banka
+// ve ING aynı protokolü kullanır. Bu yüzden sürücü jeneriktir. Banka
 // adı yapılandırmada verilir ve yalnızca günlüklerle hata bağlamlarında
 // görünür.
 //
 // # İmza
 //
-// 3D formu hashAlgorithm=ver3 ile imzalanır: alanlar adlarına göre
+// 3D formu hashAlgorithm=ver3 ile imzalanır. Alanlar adlarına göre
 // büyük/küçük harf duyarsız sıralanır, hash/encoding/nationalidno
 // çıkarılır, sona gizli anahtar eklenir, değerler "|" ile birleştirilir
 // ve sonucun sha512 özeti base64 kodlanır.
@@ -17,7 +17,7 @@
 // # Kodlama
 //
 // Provizyon, iade ve sorgu istekleri CC5Request kök elemanlı XML'dir ve
-// ISO-8859-9 ile kodlanır. Gövde gerçek baytlarla gönderilir: dizgi
+// ISO-8859-9 ile kodlanır. Gövde gerçek baytlarla gönderilir. Dizgi
 // olarak taşınıp ağ katmanında yeniden kodlanması Türkçe karakterleri
 // bozar ve tutar/ad alanları imzaya girdiği için işlem reddedilir.
 //
@@ -70,7 +70,7 @@ var recurringFrequencies = map[anadolupay.RecurringFrequency]string{
 // Config, [New] için yapılandırmadır.
 type Config struct {
 	// Bank, günlüklerde ve hata bağlamlarında görünen banka adıdır
-	// (örn. "isbank"). Zorunlu değil; verilmezse "nestpay".
+	// (örn. "isbank"). Zorunlu değil. Verilmezse "nestpay".
 	Bank string
 
 	// ClientID, üye işyeri numarasıdır. Username ve Password API
@@ -92,11 +92,11 @@ type Config struct {
 	// NestPay tek bir geçit kullandığı için genellikle gerekmez.
 	Gateway3DHostURL string
 
-	// TestMode, isteklere T modunu yazar: işlem bankaya ulaşır ama
+	// TestMode, isteklere T modunu yazar. İşlem bankaya ulaşır ama
 	// finansal kayda geçmez.
 	TestMode bool
 
-	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır; verilmezse
+	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır. Verilmezse
 	// "tr".
 	Lang string
 
@@ -290,7 +290,7 @@ func (g *Gateway) formFields(data anadolupay.CreatePaymentData) (map[string]stri
 	}
 
 	// Tekrarlayan ödeme planı 3D formunda değil provizyon isteğinde
-	// taşınır; burada yalnızca tutarlılığı denetlenir.
+	// taşınır. Burada yalnızca tutarlılığı denetlenir.
 	if _, err := recurringPlanOf(data); err != nil {
 		return nil, err
 	}
@@ -308,13 +308,17 @@ func (g *Gateway) formFields(data anadolupay.CreatePaymentData) (map[string]stri
 // Verify, bankanın 3D dönüşünü doğrular.
 //
 // 3D Secure modelinde doğrulamadan sonra ayrı bir provizyon isteği
-// gerekir; 3D Pay ve 3D Host modellerinde banka provizyonu kendisi
+// gerekir. 3D Pay ve 3D Host modellerinde banka provizyonu kendisi
 // yapar ve sonuç dönüşte gelir. Model, bankanın dönüşte geri gönderdiği
 // storetype alanından okunur.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(g.bank, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(g.bank, map[string]any{
 			"reason":  "hash_mismatch",
@@ -381,7 +385,7 @@ func (g *Gateway) Verify(
 }
 
 // checkCallbackHash, dönüş imzasını doğrular. Banka imzayı gönderdiği
-// alanların tamamı üzerinden hesaplar; imza alanının kendisi hesaptan
+// alanların tamamı üzerinden hesaplar. İmza alanının kendisi hesaptan
 // çıkarılır.
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 	incoming := driver.Pick(payload, "HASH")
@@ -514,7 +518,7 @@ func (g *Gateway) Cancel(
 // Capture, ön provizyonu tahsile dönüştürür.
 //
 // Kapama tutarı ön provizyondan küçükse NestPay farkı Extra.PREAMT
-// alanında ister; bu tutar metadata["pre_auth_amount"] ile bildirilir.
+// alanında ister. Bu tutar metadata["pre_auth_amount"] ile bildirilir.
 func (g *Gateway) Capture(
 	ctx context.Context,
 	data anadolupay.CapturePaymentData,
@@ -630,7 +634,7 @@ func (g *Gateway) mapReversal(response map[string]any) anadolupay.RefundResponse
 	return result
 }
 
-// mode, NestPay işlem modunu döndürür: P canlı, T test. T
+// mode, NestPay işlem modunu döndürür. P canlı, T test. T
 // gönderildiğinde işlem bankaya ulaşır ama finansal kayda geçmez.
 func (g *Gateway) mode() string {
 	if g.testMode {
@@ -644,7 +648,7 @@ func (g *Gateway) mode() string {
 // gerekmediğini bildirir.
 //
 // Model bankanın dönüşte geri gönderdiği storetype alanından okunur.
-// Alan gelmezse en güvenli varsayım klasik 3D Secure'dur: fazladan bir
+// Alan gelmezse en güvenli varsayım klasik 3D Secure'dur. Fazladan bir
 // provizyon isteği banka tarafından reddedilir, atlanmış bir provizyon
 // ise ödemeyi sessizce tamamlanmamış bırakır.
 func requiresProvision(payload map[string]any) bool {
@@ -670,7 +674,7 @@ func storeType(model anadolupay.PaymentModel) string {
 	}
 }
 
-// transactionType, işlem tipini döndürür: satış Auth, ön provizyon
+// transactionType, işlem tipini döndürür. Satış Auth, ön provizyon
 // PreAuth.
 func transactionType(data anadolupay.CreatePaymentData) string {
 	if data.PreAuthorization {

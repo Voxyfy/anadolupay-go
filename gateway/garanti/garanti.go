@@ -2,18 +2,18 @@
 //
 // # Tutarlar
 //
-// Garanti tutarları kuruş cinsinden tam sayı olarak bekler: 1,99 TL
+// Garanti tutarları kuruş cinsinden tam sayı olarak bekler. 1,99 TL
 // için 199 gönderilir.
 //
 // # İmzalar
 //
-// Üç ayrı imza vardır ve üçü de onaltılık BÜYÜK harfli özet üretir:
+// Üç ayrı imza vardır ve üçü de onaltılık BÜYÜK harfli özet üretir.
 //
-//   - 3D form imzası: sabit sıralı alanlar + gizli anahtar + securityData,
+//   - 3D form imzası. Sabit sıralı alanlar + gizli anahtar + securityData,
 //     sha512.
-//   - XML istek imzası (Terminal.HashData): sipariş numarası, terminal,
+//   - XML istek imzası (Terminal.HashData). Sipariş numarası, terminal,
 //     kart numarası, tutar, para birimi ve securityData, sha512.
-//   - Dönüş imzası: alan adları dönüşün hashparams alanında bildirilir.
+//   - Dönüş imzası. Alan adları dönüşün hashparams alanında bildirilir.
 //
 // securityData'nın kendisi sha1(şifre + terminal numarasının dokuz
 // haneye sıfır dolgulusu) biçimindedir ve iptal/iade işlemlerinde normal
@@ -53,11 +53,11 @@ const (
 	// apiVersion, Garanti API sürümüdür.
 	apiVersion = "512"
 
-	// binAPIVersion, BIN sorgusunun beklediği sürüm alanıdır; diğer
+	// binAPIVersion, BIN sorgusunun beklediği sürüm alanıdır. Diğer
 	// uçlardan farklıdır.
 	binAPIVersion = "v0.1"
 
-	// motoInd, işlemin türünü bildirir: N e-ticaret, Y mail order.
+	// motoInd, işlemin türünü bildirir. N e-ticaret, Y mail order.
 	motoInd = "N"
 
 	// cardholderPresent3D, 3D Secure ile doğrulanmış işlemi bildirir.
@@ -97,7 +97,7 @@ const (
 	SubMerchantInTerminal SubMerchantPlacement = "Terminal.SubMerchantID"
 
 	// SubMerchantAtRoot, alanı isteğin kökene yazar. Bazı bayi
-	// tanımlarında bu yerleşimin beklendiği bildirildi; doğrulanmadı.
+	// tanımlarında bu yerleşimin beklendiği bildirildi. Doğrulanmadı.
 	SubMerchantAtRoot SubMerchantPlacement = "SubMerchantID"
 )
 
@@ -113,7 +113,7 @@ type Config struct {
 	SecretKey  string
 
 	// RefundPassword, iptal ve iade isteklerinde kullanılır. Verilmezse
-	// Password kullanılır — bankanın ayrı bir iade şifresi tanımladığı
+	// Password kullanılır. Bankanın ayrı bir iade şifresi tanımladığı
 	// kurulumlarda bu alan doldurulmalı, yoksa yalnızca iade ve iptal
 	// istekleri imza hatası verir.
 	RefundPassword string
@@ -133,7 +133,7 @@ type Config struct {
 	// hiç taşımaz ve bayi kullanmayan kurulumlar için hiçbir şey
 	// değişmez.
 	//
-	// Bayi tanımı kart bazlıdır: her bayinin kullanacağı kart numaraları
+	// Bayi tanımı kart bazlıdır. Her bayinin kullanacağı kart numaraları
 	// banka panelinde tanımlanır ve gönderilen kart o bayi altında
 	// kayıtlı değilse işlem reddedilir.
 	SubMerchantID string
@@ -206,9 +206,9 @@ func New(config Config) (*Gateway, error) {
 	}
 
 	// Yerleşim adı doğrulanır. PHP ve Node sürümleri burada serbest bir
-	// nokta ayrılmış yol kabul ediyor; yazım hatası olan bir yol sessizce
-	// yanlış bir düğüm yaratıyor ve işlem 0809 ile reddediliyor —
-	// hatanın nedeni de görünmüyor. Tanınmayan yerleşimi baştan
+	// nokta ayrılmış yol kabul ediyor. Yazım hatası olan bir yol sessizce
+	// yanlış bir düğüm yaratıyor ve işlem 0809 ile reddediliyor.
+	// Hatanın nedeni de görünmüyor. Tanınmayan yerleşimi baştan
 	// reddetmek doğru davranış.
 	if placement != SubMerchantInTerminal && placement != SubMerchantAtRoot {
 		return nil, anadolupay.PaymentFailedError(
@@ -352,12 +352,16 @@ func (g *Gateway) buildFormFields(data anadolupay.CreatePaymentData) (formFields
 // Verify, bankanın 3D dönüşünü doğrular.
 //
 // 3D Secure modelinde doğrulamadan sonra ayrı bir provizyon isteği
-// gerekir; 3D Pay modelinde banka provizyonu form gönderiminden
+// gerekir. 3D Pay modelinde banka provizyonu form gönderiminden
 // tamamlar ve sonuç dönüşte gelir.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "hash_mismatch",
@@ -374,9 +378,18 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	// 3D Pay modelinde provizyon banka tarafında tamamlandı; sonucu
+	// Ödeme modeli sipariş bağlamından okunur. Verilmemişse callback'teki
+	// model alanı yalnızca imzalı listede yer alıyorsa dikkate alınır.
+	is3DPay := false
+	if orderModel := driver.OrderPaymentModel(data); orderModel != "" {
+		is3DPay = orderModel != anadolupay.Model3DSecure
+	} else if driver.IsFieldSigned(data.Payload, "hashparams", ":", "secure3dsecuritylevel") {
+		is3DPay = driver.Pick(data.Payload, "secure3dsecuritylevel") == "3D_PAY"
+	}
+
+	// 3D Pay modelinde provizyon banka tarafında tamamlandı. Sonucu
 	// dönüşten okumak yeterli.
-	if driver.Pick(data.Payload, "secure3dsecuritylevel") == "3D_PAY" {
+	if is3DPay {
 		approved := driver.Pick(data.Payload, "procreturncode", "response") == successCode ||
 			strings.EqualFold(driver.Pick(data.Payload, "response"), "approved")
 
@@ -398,7 +411,7 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	provision, err := g.provision(ctx, data.Payload)
+	provision, err := g.provision(ctx, data)
 	if err != nil {
 		return anadolupay.VerificationResponse{}, err
 	}
@@ -424,7 +437,9 @@ func (g *Gateway) Verify(
 }
 
 // provision, 3D doğrulaması sonrası provizyon isteğini gönderir.
-func (g *Gateway) provision(ctx context.Context, payload map[string]any) (map[string]any, error) {
+func (g *Gateway) provision(ctx context.Context, data anadolupay.VerifyPaymentData) (map[string]any, error) {
+	payload := data.Payload
+
 	transactionType := driver.Pick(payload, "txntype")
 	if transactionType == "" {
 		transactionType = typeSales
@@ -433,6 +448,40 @@ func (g *Gateway) provision(ctx context.Context, payload map[string]any) (map[st
 	orderID := driver.Pick(payload, "orderid")
 	amount := driver.Pick(payload, "txnamount")
 	currency := driver.Pick(payload, "txncurrencycode")
+	installment := driver.Pick(payload, "txninstallmentcount")
+
+	if orderMoney, ok, err := driver.OrderMoney(data); err != nil {
+		return nil, err
+	} else if ok {
+		expectedAmount := orderMoney.MinorUnitsString()
+		if err := driver.AssertOrderFieldMatches(driverName, "txnamount", expectedAmount, amount); err != nil {
+			return nil, err
+		}
+
+		amount = expectedAmount
+	}
+
+	if orderCurrency := data.OrderString("currency"); orderCurrency != "" {
+		expectedCurrency, err := anadolupay.CurrencyNumeric(orderCurrency)
+		if err != nil {
+			return nil, err
+		}
+
+		if err := driver.AssertOrderFieldMatches(driverName, "txncurrencycode", expectedCurrency, currency); err != nil {
+			return nil, err
+		}
+
+		currency = expectedCurrency
+	}
+
+	if orderInstallment, ok := driver.OrderInstallment(data); ok {
+		expectedInstallment := installmentField(anadolupay.CreatePaymentData{Installment: orderInstallment})
+		if err := driver.AssertOrderFieldMatches(driverName, "txninstallmentcount", expectedInstallment, installment); err != nil {
+			return nil, err
+		}
+
+		installment = expectedInstallment
+	}
 
 	body := request[secure3DTransaction]{
 		Mode:     g.mode(),
@@ -442,7 +491,7 @@ func (g *Gateway) provision(ctx context.Context, payload map[string]any) (map[st
 		Order:    order{OrderID: orderID},
 		Transaction: secure3DTransaction{
 			Type:                  transactionType,
-			InstallmentCnt:        driver.Pick(payload, "txninstallmentcount"),
+			InstallmentCnt:        installment,
 			Amount:                amount,
 			CurrencyCode:          currency,
 			CardholderPresentCode: cardholderPresent3D,
@@ -526,7 +575,7 @@ func (g *Gateway) nonSecurePayment(
 
 // Refund, iade yapar.
 //
-// Garanti iadeyi orijinal işlemin RetrefNum değeriyle eşler; bu değer
+// Garanti iadeyi orijinal işlemin RetrefNum değeriyle eşler. Bu değer
 // metadata["ref_ret_num"] ile verilmelidir.
 func (g *Gateway) Refund(
 	ctx context.Context,
@@ -543,7 +592,7 @@ func (g *Gateway) Cancel(
 	return g.reversal(ctx, data, typeVoid)
 }
 
-// reversal, iade ve iptalin ortak gövdesidir; yalnızca işlem tipi
+// reversal, iade ve iptalin ortak gövdesidir. Yalnızca işlem tipi
 // değişir.
 func (g *Gateway) reversal(
 	ctx context.Context,
@@ -568,8 +617,16 @@ func (g *Gateway) reversal(
 		return anadolupay.RefundResponse{}, err
 	}
 
-	// Garanti iptal ve iade isteklerinde tutar alanını zorunlu tutar;
-	// tutar verilmezse sabit bir kuruş gönderilir.
+	// İade işleminde tutar zorunludur. 1 kuruş varsayımı yalnızca iptal
+	// (void) dalında geçerlidir.
+	if transactionType == typeRefund && data.Amount == nil {
+		return anadolupay.RefundResponse{}, anadolupay.PaymentFailedError(
+			"Garanti iade işlemi için tutar zorunludur",
+			map[string]any{"driver": driverName, "orderId": data.PaymentID},
+		)
+	}
+
+	// Garanti iptal (void) isteklerinde tutar alanını sabit bir kuruş bekler.
 	amount := "1"
 	if data.Amount != nil {
 		amount = data.Amount.MinorUnitsString()
@@ -622,7 +679,7 @@ func (g *Gateway) reversal(
 
 // Capture, ön provizyonu tahsile dönüştürür.
 //
-// Garanti kapamayı orijinal işlemin RetrefNum değeriyle eşler;
+// Garanti kapamayı orijinal işlemin RetrefNum değeriyle eşler.
 // metadata["ref_ret_num"] zorunludur.
 func (g *Gateway) Capture(
 	ctx context.Context,
@@ -677,7 +734,7 @@ func (g *Gateway) Capture(
 
 // Status, sipariş durumunu sorgular.
 //
-// Garanti sorgu isteğinde de tutar alanını zorunlu tutar; sabit bir
+// Garanti sorgu isteğinde de tutar alanını zorunlu tutar. Sabit bir
 // kuruş gönderilir ve gerçek tutar yanıttan okunur.
 func (g *Gateway) Status(
 	ctx context.Context,
@@ -880,10 +937,10 @@ func (g *Gateway) terminalData(refund bool, hash string) terminal {
 // applySubMerchant, bayi kodunu yapılandırılan düğüme yazar.
 //
 // Bayi terminallerinde Garanti her finansal istekte bayi kodunu zorunlu
-// tutar; alan gitmezse işlem 0809 ("SubMerchantID alanında bayii kodunun
+// tutar. Alan gitmezse işlem 0809 ("SubMerchantID alanında bayii kodunun
 // gönderilmesi zorunludur") ile reddedilir.
 //
-// Alan imza hesaplandıktan sonra ekleniyor ve bu güvenli: istek imzası
+// Alan imza hesaplandıktan sonra ekleniyor ve bu güvenli. İstek imzası
 // sabit beş alan üzerinden hesaplanıyor, bayi kodu o listede yok.
 func (g *Gateway) applySubMerchant(node *terminal, root *string) {
 	if g.subMerchantID == "" {
@@ -918,7 +975,7 @@ func (g *Gateway) mode() string {
 
 // is3DSuccess, 3D doğrulamasının başarılı olup olmadığını bildirir.
 //
-// Garanti'de mdstatus 1-4 arası değerler başarılı sayılır: 2, 3 ve 4
+// Garanti'de mdstatus 1-4 arası değerler başarılı sayılır. 2, 3 ve 4
 // kart sahibinin ya da bankanın 3D'ye katılmadığı yarı güvenli
 // akışlardır ve sahtecilik sorumluluğu satıcıya geçer.
 func is3DSuccess(payload map[string]any) bool {
@@ -1035,7 +1092,7 @@ func mapPaymentResponse(response map[string]any, orderID string) anadolupay.Paym
 	return result
 }
 
-// transactionType, işlem tipini döndürür: satış sales, ön provizyon
+// transactionType, işlem tipini döndürür. Satış sales, ön provizyon
 // preauth.
 func transactionType(data anadolupay.CreatePaymentData) string {
 	if data.PreAuthorization {

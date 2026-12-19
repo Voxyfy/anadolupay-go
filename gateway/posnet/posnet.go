@@ -3,9 +3,9 @@
 // # Üç istekli 3D akışı
 //
 // PosNet'in 3D akışı paketteki diğer bankalardan farklıdır ve üç sunucu
-// isteği içerir:
+// isteği içerir.
 //
-//  1. oosRequestData — kart ve sipariş bilgisi bankaya gönderilir, banka
+//  1. oosRequestData. Kart ve sipariş bilgisi bankaya gönderilir, banka
 //     data1, data2 ve sign paketlerini döner.
 //  2. Bu paketler 3D geçidine POST edilir, müşteri doğrulamayı yapar.
 //  3. Dönüşte gelen MerchantPacket/BankPacket/Sign üçlüsü
@@ -16,7 +16,7 @@
 //
 // Tüm istekler posnetRequest kök elemanlı XML'in xmldata form alanı
 // içinde ISO-8859-9 olarak gönderilir. Alan değeri bayt güvenli
-// yüzde-kodlanır: dizgi olarak kodlamak Latin-5 baytlarını UTF-8'e
+// yüzde-kodlanır. Dizgi olarak kodlamak Latin-5 baytlarını UTF-8'e
 // çevirir ve bozar.
 //
 // İmza sha256 + base64, alan ayracı noktalı virgül. Tutarlar kuruş
@@ -90,7 +90,7 @@ type Config struct {
 	// için zorunlu.
 	Gateway3DURL string
 
-	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır; verilmezse
+	// Lang, ödeme verisinde dil belirtilmediğinde kullanılır. Verilmezse
 	// "tr".
 	Lang string
 
@@ -168,7 +168,7 @@ func New(config Config) (*Gateway, error) {
 
 // CreatePayment, ödemeyi başlatır.
 //
-// 3D modellerinde önce bankadan paketler alınır; dönen form bu paketleri
+// 3D modellerinde önce bankadan paketler alınır. Dönen form bu paketleri
 // taşır. Yani CreatePayment ağa çıkar ve ardından yine bir form döner.
 func (g *Gateway) CreatePayment(
 	ctx context.Context,
@@ -268,7 +268,7 @@ func (g *Gateway) CreatePayment(
 		"digest":            sign,
 		"merchantReturnURL": successURL,
 		// Banka tarafından sağlanan posnet.js bu alanı tarayıcıda
-		// doldurur; boş gönderilmesi beklenen davranış.
+		// doldurur. Boş gönderilmesi beklenen davranış.
 		"url":  "",
 		"lang": language,
 	}
@@ -292,13 +292,17 @@ func (g *Gateway) PreAuthorize(
 
 // Verify, 3D dönüşünü çözer, imzayı doğrular ve provizyonu tamamlar.
 //
-// Dönüş doğrudan doğrulanamaz: gelen paketler bankaya geri gönderilip
+// Dönüş doğrudan doğrulanamaz. Gelen paketler bankaya geri gönderilip
 // çözülmeli, çözüm yanıtındaki mac denetlenmeli ve ardından ayrı bir
 // provizyon isteği atılmalıdır.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	bankPacket := driver.Pick(data.Payload, "BankPacket")
 	merchantPacket := driver.Pick(data.Payload, "MerchantPacket")
 	sign := driver.Pick(data.Payload, "Sign")
@@ -400,7 +404,7 @@ func (g *Gateway) Verify(
 
 // callbackMAC, çözümleme isteğinin mac değerini hesaplar.
 //
-// Banka dönüşünde mac alanı bulunmaz; doküman bu değerin üye işyerinin
+// Banka dönüşünde mac alanı bulunmaz. Doküman bu değerin üye işyerinin
 // kendi sipariş bilgilerinden hesaplanmasını ister. Boş gönderildiğinde
 // banka "E216 Mac Doğrulama hatalı" döndürür.
 //
@@ -512,26 +516,25 @@ func (g *Gateway) nonSecurePayment(
 
 // Refund, iade yapar.
 //
-// PosNet iadeyi tercihen banka referansıyla (hostLogKey) eşler; verilmezse
+// PosNet iadeyi tercihen banka referansıyla (hostLogKey) eşler. Verilmezse
 // sipariş numarası kullanılır ve 3D siparişlerde ön ek eklenir.
 func (g *Gateway) Refund(
 	ctx context.Context,
 	data anadolupay.RefundPaymentData,
 ) (anadolupay.RefundResponse, error) {
-	currencyName := "TRY"
-	if data.Amount != nil {
-		currencyName = data.Amount.Currency()
+	if data.Amount == nil {
+		return anadolupay.RefundResponse{}, anadolupay.PaymentFailedError(
+			"PosNet iade işlemi için tutar zorunludur",
+			map[string]any{"driver": driverName, "orderId": data.PaymentID},
+		)
 	}
 
-	currency, err := currencyCode(currencyName)
+	currency, err := currencyCode(data.Amount.Currency())
 	if err != nil {
 		return anadolupay.RefundResponse{}, err
 	}
 
-	amount := "0"
-	if data.Amount != nil {
-		amount = data.Amount.MinorUnitsString()
-	}
+	amount := data.Amount.MinorUnitsString()
 
 	reference, orderID, err := g.reversalReference(data)
 	if err != nil {
@@ -607,7 +610,7 @@ func (g *Gateway) reversalReference(data anadolupay.RefundPaymentData) (string, 
 
 // Capture, ön provizyonu tahsile dönüştürür.
 //
-// PosNet kapamayı banka referansıyla eşler; bu değer ödeme yanıtından
+// PosNet kapamayı banka referansıyla eşler. Bu değer ödeme yanıtından
 // saklanıp metadata["host_ref_num"] ile verilmelidir.
 func (g *Gateway) Capture(
 	ctx context.Context,
@@ -656,7 +659,7 @@ func (g *Gateway) Capture(
 
 // Status, sipariş durumunu sorgular.
 //
-// 3D Secure ile alınan siparişler sorguda ön ek taşır; model
+// 3D Secure ile alınan siparişler sorguda ön ek taşır. Model
 // options["payment_model"] ile bildirilebilir.
 func (g *Gateway) Status(
 	ctx context.Context,
@@ -712,8 +715,8 @@ func (g *Gateway) Status(
 
 // lastTransaction, sorgu yanıtından geçerli işlemi çıkarır.
 //
-// Aynı sipariş için birden çok işlem dönebilir (satış, sonra iade);
-// sonuncusu geçerli olandır.
+// Aynı sipariş için birden çok işlem dönebilir (satış, sonra iade).
+// Sonuncusu geçerli olandır.
 func lastTransaction(response map[string]any) map[string]any {
 	transactions, ok := response["transactions"].(map[string]any)
 	if !ok {
@@ -740,10 +743,10 @@ func lastTransaction(response map[string]any) map[string]any {
 
 // mapState, işlem durumunu ortak duruma çevirir.
 //
-// Tanınmayan durum "paid" sayılır: sorgu yanıtı yalnızca gerçekleşmiş
+// Tanınmayan durum "paid" sayılır. Sorgu yanıtı yalnızca gerçekleşmiş
 // bir işlem için döner ve PosNet burada belgelenmemiş durum adları
 // kullanabiliyor. Bu, paketin genel "bilinmiyorsa unknown" kuralından
-// bilinçli bir sapma — PHP ve Node sürümleri de böyle davranıyor.
+// bilinçli bir sapma. PHP ve Node sürümleri de böyle davranıyor.
 func mapState(state string) anadolupay.OrderStatus {
 	switch strings.ToLower(state) {
 	case "sale":
@@ -769,7 +772,7 @@ func (g *Gateway) post(ctx context.Context, request any) (map[string]any, error)
 	return g.transport.PostXMLField(ctx, "", "xmldata", document, nil)
 }
 
-// securityData, imzaların ikinci bileşenidir:
+// securityData, imzaların ikinci bileşenidir.
 //
 //	sha256_b64(secretKey;terminalId)
 func (g *Gateway) securityData() string {
@@ -785,7 +788,7 @@ func (g *Gateway) hash(value string) string {
 // currencyCode, para birimini PosNet'in iki harfli kısaltmasına çevirir.
 //
 // Sayısal ISO kodu (949) gönderildiğinde banka "E190 CurrencyCode
-// hatalı" döndürür; bu yüzden paketin paylaşılan para birimi tablosu
+// hatalı" döndürür. Bu yüzden paketin paylaşılan para birimi tablosu
 // burada kullanılamaz.
 func currencyCode(currency string) (string, error) {
 	switch strings.ToUpper(strings.TrimSpace(currency)) {
@@ -816,7 +819,7 @@ func installmentField(data anadolupay.CreatePaymentData) string {
 // formatOrderID, sipariş numarasını sabit uzunluğa sıfırla soldan
 // doldurur.
 //
-// Uzun numara sessizce kesilmez: kesilen bir numara başka bir siparişle
+// Uzun numara sessizce kesilmez. Kesilen bir numara başka bir siparişle
 // çakışabilir ve iade yanlış ödemeye gider.
 func formatOrderID(orderID string, length int, prefix string) (string, error) {
 	budget := length - len(prefix)

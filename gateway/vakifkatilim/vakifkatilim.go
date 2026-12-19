@@ -1,9 +1,9 @@
 // Package vakifkatilim, Vakıf Katılım sanal POS (BOA) sürücüsünü sunar.
 //
 // Kuveyt Türk ile aynı imza algoritmasını kullanır ama istek şeması ve
-// uçları farklıdır: işlem tipi gövdede değil URL'in son parçasındadır
+// uçları farklıdır. İşlem tipi gövdede değil URL'in son parçasındadır
 // (.../ThreeDModelPayGate, .../DrawBack). PHP ve Node sürümlerinde de bu
-// iki sürücü ortak taban sınıf olmadan ayrı tutuluyor; şemalar
+// iki sürücü ortak taban sınıf olmadan ayrı tutuluyor. Şemalar
 // birleştirilebilecek kadar yakın değil.
 //
 // # İmza
@@ -16,11 +16,11 @@
 // # Kodlama sınırı
 //
 // Gövde ISO-8859-1 ile kodlanır ve bu kodlama Türkçe ı, İ, ş, Ş, ğ, Ğ
-// harflerini taşımaz; o karakterler soru işaretine dönüşür. Kart sahibi
+// harflerini taşımaz. O karakterler soru işaretine dönüşür. Kart sahibi
 // adı ve adres alanlarında bu görünür.
 //
 // Kodlama PHP ve Node sürümlerinden birebir taşındı. Türkçe bir banka
-// için bu seçim şüpheli duruyor — doğrusunun ISO-8859-9 olup olmadığı
+// için bu seçim şüpheli duruyor. Doğrusunun ISO-8859-9 olup olmadığı
 // gerçek terminale karşı ölçülmedi. Ölçüm yapıldığında değiştirilmesi
 // gerekebilir.
 package vakifkatilim
@@ -73,7 +73,7 @@ type Config struct {
 	Username   string
 	Password   string
 
-	// SubMerchantID, alt üye işyeri numarasıdır; verilmezse "0".
+	// SubMerchantID, alt üye işyeri numarasıdır. Verilmezse "0".
 	SubMerchantID string
 
 	// PaymentAPIURL, uçların kök adresidir. İşlem adı adrese eklenir.
@@ -241,13 +241,17 @@ func (g *Gateway) PreAuthorize(
 
 // Verify, banka dönüşünü doğrular ve provizyonu tamamlar.
 //
-// Vakıf Katılım dönüşte doğrulanacak bir imza göndermez; güvenlik
+// Vakıf Katılım dönüşte doğrulanacak bir imza göndermez. Güvenlik
 // dönüşün bankadan geldiğinin ayrı bir provizyon isteğiyle teyit
 // edilmesine dayanır.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if driver.Pick(data.Payload, "ResponseCode") != successCode {
 		return anadolupay.VerificationResponse{
 			Success:   false,
@@ -259,8 +263,28 @@ func (g *Gateway) Verify(
 
 	orderID := orderIDOf(data.Payload)
 	amount := driver.Pick(data.Payload, "Amount")
-
 	installment := driver.Pick(data.Payload, "InstallmentCount")
+
+	if orderMoney, ok, err := driver.OrderMoney(data); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	} else if ok {
+		expectedAmount := orderMoney.MinorUnitsString()
+		if err := driver.AssertOrderFieldMatches(driverName, "Amount", expectedAmount, amount); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		amount = expectedAmount
+	}
+
+	if orderInstallment, ok := driver.OrderInstallment(data); ok {
+		expectedInstallment := installmentField(anadolupay.CreatePaymentData{Installment: orderInstallment})
+		if err := driver.AssertOrderFieldMatches(driverName, "InstallmentCount", expectedInstallment, installment); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		installment = expectedInstallment
+	}
+
 	if installment == "" {
 		installment = "0"
 	}
@@ -519,7 +543,7 @@ func (g *Gateway) inquiryRequest(orderID string) inquiryRequest {
 
 // post, isteği işlem adının eklendiği uca gönderir.
 //
-// İşlem tipi gövdede değil adresin son parçasında taşınıyor; taban
+// İşlem tipi gövdede değil adresin son parçasında taşınıyor. Taban
 // adrese POST etmek bankadan işlemin bulunamadığı yanıtını aldırır.
 func (g *Gateway) post(ctx context.Context, operation string, request any) (map[string]any, error) {
 	document, err := bankxml.Encode(request, encoding, true)

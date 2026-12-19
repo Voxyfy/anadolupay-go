@@ -1,24 +1,24 @@
 // Package bankxml, banka sanal POS'larının XML gövdelerini kodlar ve
 // çözer.
 //
-// Paket internal altındadır: tüketiciye açılmaz, dolayısıyla API
+// Paket internal altındadır. Tüketiciye açılmaz, dolayısıyla API
 // taahhüdü doğurmaz.
 //
 // # İstek ve yanıt neden asimetrik ele alınıyor
 //
 // İstekler tipli struct'lardan kodlanır, yanıtlar ise jenerik bir kayda
-// çözülür. Bu bilinçli bir asimetri:
+// çözülür. Bu bilinçli bir asimetri.
 //
-// İstek tarafında eleman sırası önemlidir — bankaların şema doğrulayan
+// İstek tarafında eleman sırası önemlidir. Bankaların şema doğrulayan
 // ayrıştırıcıları alanları belgelenen sırada bekler. Go'da harita
 // gezinme sırası rastgele olduğu için haritadan XML üretmek her çağrıda
 // farklı sıralı bir gövde çıkarırdı. Struct alan sırası bu sorunu
 // dilin kendisiyle çözüyor, üstelik alan adlarını da derleme zamanında
 // denetliyor.
 //
-// Yanıt tarafında ise şekil sabit değil: aynı uç hata durumunda bambaşka
+// Yanıt tarafında ise şekil sabit değil. Aynı uç hata durumunda bambaşka
 // alanlar döndürebiliyor ve bankalar belgelenmemiş alanlar ekliyor.
-// Tipli çözümleme burada veri kaybettirir; jenerik kayıt hepsini
+// Tipli çözümleme burada veri kaybettirir. Jenerik kayıt hepsini
 // korur ve sürücü ihtiyacı olan alanı okur.
 package bankxml
 
@@ -26,11 +26,14 @@ import (
 	"bytes"
 	"encoding/xml"
 	"io"
+	"regexp"
 	"strings"
 
 	"github.com/Voxyfy/anadolupay-go"
 	"github.com/Voxyfy/anadolupay-go/internal/charset"
 )
+
+var doctypeOrEntityPattern = regexp.MustCompile(`(?i)<!(?:DOCTYPE|ENTITY)\b`)
 
 // AttributePrefix, çözülen kayıtta özniteliklerin aldığı ön ektir. PHP
 // ve Node sürümleri de aynı sözleşmeyi kullanıyor.
@@ -41,7 +44,7 @@ const AttributePrefix = "@"
 //
 // Dönen baytlar doğrudan ağa verilmelidir. Belgeyi dizgi olarak taşıyıp
 // sonra ağ katmanının kodlamasına bırakmak, ISO-8859-9 isteyen
-// bankalarda Türkçe karakterleri bozar: dizgi UTF-8'e yeniden kodlanır
+// bankalarda Türkçe karakterleri bozar. Dizgi UTF-8'e yeniden kodlanır
 // ve tek baytlık "Ş" iki bayta dönüşür.
 func Encode(request any, encoding string, withDeclaration bool) ([]byte, error) {
 	body, err := xml.Marshal(request)
@@ -64,7 +67,7 @@ func Encode(request any, encoding string, withDeclaration bool) ([]byte, error) 
 // Decode, banka yanıtını kayda çevirir ve kök elemanın çocuklarını
 // döndürür.
 //
-// Kökün kendisi sarmalayıcı olduğu için atılır: sürücüler alanları
+// Kökün kendisi sarmalayıcı olduğu için atılır. Sürücüler alanları
 // doğrudan okumak ister, her okumada kök adını yazmak zorunda kalmak
 // istemez.
 func Decode(data []byte, encoding string) (map[string]any, error) {
@@ -72,6 +75,12 @@ func Decode(data []byte, encoding string) (map[string]any, error) {
 
 	if document == "" {
 		return nil, anadolupay.PaymentFailedError("banka boş yanıt döndü", nil)
+	}
+
+	// Banka yanıtları DTD veya varlık bildirimi taşımaz. Gelen belge
+	// bunları içeriyorsa ayrıştırmadan reddedilir.
+	if doctypeOrEntityPattern.MatchString(document) {
+		return nil, anadolupay.PaymentFailedError("banka geçersiz XML yanıtı döndü", nil)
 	}
 
 	root, err := parse(document)
@@ -98,14 +107,14 @@ func parse(document string) (any, error) {
 	decoder := xml.NewDecoder(strings.NewReader(document))
 
 	// Bankaların yanıtlarında beyan edilmemiş varlıklar (entity)
-	// bulunabiliyor; bunlar yüzünden yanıtın tamamını atmamak için
+	// bulunabiliyor. Bunlar yüzünden yanıtın tamamını atmamak için
 	// katı mod gevşetilir.
 	decoder.Strict = false
 
 	// Gövde bu noktada zaten UTF-8'e çevrildi, ama belgedeki bildirim
 	// hâlâ özgün kodlamayı (örn. ISO-8859-9) söylüyor. Go'nun
 	// ayrıştırıcısı tanımadığı bir bildirim gördüğünde CharsetReader
-	// olmadan çalışmayı reddeder; burada geçişli bir okuyucu vermek
+	// olmadan çalışmayı reddeder. Burada geçişli bir okuyucu vermek
 	// doğru davranıştır çünkü çevrim çoktan yapıldı.
 	decoder.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) {
 		return input, nil
@@ -140,13 +149,13 @@ func parse(document string) (any, error) {
 
 // element, bir elemanın içeriğini okur ve değerini döndürür.
 //
-// Değer, eleman yalnızca metin taşıyorsa dizgi; öznitelik ya da alt
+// Değer, eleman yalnızca metin taşıyorsa dizgi. Öznitelik ya da alt
 // eleman taşıyorsa kayıt olur.
 func element(decoder *xml.Decoder, start xml.StartElement) (any, error) {
 	children := map[string]any{}
 
 	for _, attribute := range start.Attr {
-		// Ad alanı beyanları veri değil; kayda taşınmaları sürücülerin
+		// Ad alanı beyanları veri değil. Kayda taşınmaları sürücülerin
 		// okuduğu alanları kirletir.
 		if attribute.Name.Space == "xmlns" || attribute.Name.Local == "xmlns" {
 			continue
@@ -181,7 +190,7 @@ func element(decoder *xml.Decoder, start xml.StartElement) (any, error) {
 			}
 
 			// Karışık içerikte (hem alt eleman hem metin) metin yalnızca
-			// anlamlıysa taşınır; girinti boşlukları atılır.
+			// anlamlıysa taşınır. Girinti boşlukları atılır.
 			if trimmed := strings.TrimSpace(text.String()); trimmed != "" {
 				add(children, "value", trimmed)
 			}
@@ -192,7 +201,7 @@ func element(decoder *xml.Decoder, start xml.StartElement) (any, error) {
 }
 
 // add, kayda bir alan ekler. Aynı ad ikinci kez geldiğinde alan dizi
-// hâline getirilir: bankalar tekrar eden elemanlarla liste bildiriyor ve
+// hâline getirilir. Bankalar tekrar eden elemanlarla liste bildiriyor ve
 // ilkini ezmek veriyi sessizce kaybettirir.
 func add(record map[string]any, key string, value any) {
 	existing, ok := record[key]
@@ -213,7 +222,7 @@ func add(record map[string]any, key string, value any) {
 
 // declarationName, XML bildiriminde yazılacak kodlama adını döndürür.
 //
-// Ad çağıranın verdiği hâliyle korunur: bankalar bildirimdeki dizgiyi
+// Ad çağıranın verdiği hâliyle korunur. Bankalar bildirimdeki dizgiyi
 // olduğu gibi görmek isteyebiliyor ve normalleştirmek gereksiz risk.
 func declarationName(encoding string) string {
 	if trimmed := strings.TrimSpace(encoding); trimmed != "" {
@@ -233,22 +242,24 @@ func invalidXML(document string, err error) error {
 func truncate(document string) string {
 	const limit = 2000
 
-	if len(document) <= limit {
-		return document
+	scrubbed := anadolupay.ScrubBody(document)
+
+	if len(scrubbed) <= limit {
+		return scrubbed
 	}
 
-	return document[:limit]
+	return scrubbed[:limit]
 }
 
 // PercentEncodeBytes, ham baytları form alanı değeri olarak
 // yüzde-kodlar.
 //
-// net/url kullanılmaz: o dizgiyi önce UTF-8'e çevirip kodlar ve bu,
-// ISO-8859-9 ile üretilmiş baytları bozar — tek baytlık "Ş" iki baytlık
+// net/url kullanılmaz. O dizgiyi önce UTF-8'e çevirip kodlar ve bu,
+// ISO-8859-9 ile üretilmiş baytları bozar. Tek baytlık "Ş" iki baytlık
 // bir UTF-8 dizisine dönüşür. Burada her bayt kendi değeriyle kodlanır.
 //
 // PosNet ve InterPos gibi bankalar XML'i bir form alanının içinde
-// bekler; bu işlev o alanın değerini üretir.
+// bekler. Bu işlev o alanın değerini üretir.
 func PercentEncodeBytes(data []byte) string {
 	var builder strings.Builder
 	builder.Grow(len(data))

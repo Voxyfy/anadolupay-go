@@ -2,20 +2,20 @@
 //
 // # Kart verisi ödeme ucuna gitmez
 //
-// Paycell'i diğer sürücülerden ayıran şey bu: kart bilgisi önce ayrı bir
+// Paycell'i diğer sürücülerden ayıran şey bu. Kart bilgisi önce ayrı bir
 // uçta bir token'a çevrilir, ödeme o token ile yapılır. Bu yüzden iki
-// taban adres vardır — token ucu ve provizyon ucu.
+// taban adres vardır. Token ucu ve provizyon ucu.
 //
 // # İmza
 //
-// İmza iki aşamalıdır ve her iki aşamada da girdi büyük harfe çevrilir:
+// İmza iki aşamalıdır ve her iki aşamada da girdi büyük harfe çevrilir.
 //
 //	securityData = base64(sha256(UPPER(applicationPwd + applicationName)))
 //	hashData     = base64(sha256(UPPER(applicationName + transactionId +
 //	               transactionDateTime + [responseCode] + [cardToken] +
 //	               secretKey + securityData)))
 //
-// İstek imzasında responseCode ve cardToken yoktur; yanıt imzasında
+// İstek imzasında responseCode ve cardToken yoktur. Yanıt imzasında
 // ikisi de araya girer. Büyük harfe çevirme atlanırsa imza hiçbir zaman
 // tutmaz.
 //
@@ -81,11 +81,11 @@ type Config struct {
 	Gateway3DURL string
 
 	// MSISDN, Paycell'in her istekte beklediği abone numarasıdır. Kart
-	// ödemelerinde üye işyerine tanımlı numara kullanılır; ödeme
+	// ödemelerinde üye işyerine tanımlı numara kullanılır. Ödeme
 	// verisinde müşteri numarası varsa o öncelenir.
 	MSISDN string
 
-	// ClientIP, isteklere yazılan istemci adresidir; verilmezse
+	// ClientIP, isteklere yazılan istemci adresidir. Verilmezse
 	// 127.0.0.1.
 	ClientIP string
 
@@ -114,7 +114,7 @@ type Gateway struct {
 	payment *transport.Client
 	token   *transport.Client
 
-	// now, zaman damgasının kaynağıdır; testlerin damgayı
+	// now, zaman damgasının kaynağıdır. Testlerin damgayı
 	// sabitleyebilmesi için alan olarak tutulur.
 	now func() time.Time
 }
@@ -182,7 +182,7 @@ func New(config Config) (*Gateway, error) {
 //
 // 3D modellerinde kart token'a çevrilir, bir doğrulama oturumu açılır ve
 // müşterinin POST edeceği form döner. Oturum kimliği ve abone numarası
-// dönüş adresinin sorgu dizgisine yazılır: Paycell dönüşte bunları
+// dönüş adresinin sorgu dizgisine yazılır. Paycell dönüşte bunları
 // gövdede taşımaz ve onlar olmadan doğrulama hangi işlemi
 // sorgulayacağını bilemez.
 func (g *Gateway) CreatePayment(
@@ -323,7 +323,7 @@ func (g *Gateway) createCardToken(
 
 // checkTokenHash, token yanıtının imzasını doğrular.
 //
-// hashData yanıtın kökünde gelir, header içinde değil; imzalanan alanlar
+// hashData yanıtın kökünde gelir, header içinde değil. İmzalanan alanlar
 // ise header altındadır. İmza istekte gönderilen değerlerle değil,
 // yanıtta gelenlerle hesaplanır.
 func (g *Gateway) checkTokenHash(response map[string]any, cardToken, sent string) bool {
@@ -387,7 +387,7 @@ func (g *Gateway) openSession(
 	return sessionID, nil
 }
 
-// nonSecurePayment, 3D doğrulaması olmadan ödeme yapar: kart token'a
+// nonSecurePayment, 3D doğrulaması olmadan ödeme yapar. Kart token'a
 // çevrilir ve hemen finansallaştırılır.
 func (g *Gateway) nonSecurePayment(
 	ctx context.Context,
@@ -437,13 +437,17 @@ func (g *Gateway) nonSecurePayment(
 
 // Verify, 3D dönüşünü doğrular ve ödemeyi finansallaştırır.
 //
-// Paycell dönüşte imza taşımaz; doğrulama oturum sonucunun sorgulanması
-// ile yapılır. Bu yüzden dönüşün kendisine güvenilmez: sonuç Paycell'e
+// Paycell dönüşte imza taşımaz. Doğrulama oturum sonucunun sorgulanması
+// ile yapılır. Bu yüzden dönüşün kendisine güvenilmez. Sonuç Paycell'e
 // sorulur.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	sessionID := driver.Pick(data.Payload, "threeDSessionId")
 	if sessionID == "" {
 		return anadolupay.VerificationResponse{
@@ -500,12 +504,43 @@ func (g *Gateway) Verify(
 		return anadolupay.VerificationResponse{}, err
 	}
 
-	amount := data.OrderString("amount")
-	if amount == "" {
-		amount = driver.Pick(data.Payload, "amount")
+	callbackAmount := driver.Pick(data.Payload, "amount")
+	amount := callbackAmount
+
+	if rawAmount, ok := data.OrderField("amount"); ok && rawAmount != nil {
+		var expectedAmount string
+
+		switch typed := rawAmount.(type) {
+		case anadolupay.Money:
+			expectedAmount = typed.MinorUnitsString()
+		case *anadolupay.Money:
+			if typed != nil {
+				expectedAmount = typed.MinorUnitsString()
+			}
+		default:
+			expectedAmount = data.OrderString("amount")
+		}
+
+		if expectedAmount != "" {
+			if err := driver.AssertOrderFieldMatches(driverName, "amount", expectedAmount, callbackAmount); err != nil {
+				return anadolupay.VerificationResponse{}, err
+			}
+
+			amount = expectedAmount
+		}
 	}
 
-	currency := data.OrderString("currency")
+	callbackCurrency := driver.Pick(data.Payload, "currency")
+	currency := callbackCurrency
+
+	if orderCurrency := strings.ToUpper(strings.TrimSpace(data.OrderString("currency"))); orderCurrency != "" {
+		if err := driver.AssertOrderFieldMatches(driverName, "currency", orderCurrency, strings.ToUpper(callbackCurrency)); err != nil {
+			return anadolupay.VerificationResponse{}, err
+		}
+
+		currency = orderCurrency
+	}
+
 	if currency == "" {
 		currency = "TRY"
 	}
@@ -576,7 +611,7 @@ func (g *Gateway) Refund(
 }
 
 // Cancel, gün içi işlem iptalidir. Paycell iptali yalnızca aynı gün
-// kabul eder; sonraki günlerde iade kullanılmalıdır.
+// kabul eder. Sonraki günlerde iade kullanılmalıdır.
 func (g *Gateway) Cancel(
 	ctx context.Context,
 	data anadolupay.RefundPaymentData,
@@ -664,7 +699,7 @@ func (g *Gateway) Status(
 	reversed, hasReversal := minorUnits(driver.Pick(response, "reversedAmount"))
 
 	// Durum ayrı bir kod alanından değil, tutarların birleşiminden
-	// okunur: iptal edilmiş bir işlemde reversedAmount, iade
+	// okunur. İptal edilmiş bir işlemde reversedAmount, iade
 	// edilmişte refundedAmount dolu gelir.
 	switch {
 	case hasReversal && reversed > 0:
@@ -748,7 +783,7 @@ func (g *Gateway) post(
 
 // subscriberNumber, isteklere yazılacak abone numarasını belirler.
 //
-// Sıra: açıkça verilen değer, müşteri kaydındaki numara, yapılandırmadaki
+// Sıra. Açıkça verilen değer, müşteri kaydındaki numara, yapılandırmadaki
 // üye işyeri numarası.
 func (g *Gateway) subscriberNumber(customer map[string]any, override string) string {
 	if override != "" {

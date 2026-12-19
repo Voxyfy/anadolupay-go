@@ -336,6 +336,7 @@ func TestVerify3DPayProvizyonIstemez(t *testing.T) {
 
 	response, err := gateway.Verify(context.Background(), anadolupay.VerifyPaymentData{
 		Payload: callbackPayload(map[string]any{"SecureType": "3DPay", "TransId": "TRX5"}),
+		Order:   map[string]any{"payment_model": anadolupay.Model3DPay},
 	})
 	if err != nil {
 		t.Fatalf("beklenmeyen hata: %v", err)
@@ -350,7 +351,7 @@ func TestVerify3DPayProvizyonIstemez(t *testing.T) {
 	}
 }
 
-// InterPos yanıtı XML de JSON da olabiliyor; biçim gövdeden algılanıyor.
+// InterPos yanıtı XML de JSON da olabiliyor. Biçim gövdeden algılanıyor.
 func TestJSONYanitiCozulur(t *testing.T) {
 	gateway, _ := stub(t, func(fields url.Values) string {
 		return `{"ProcReturnCode":"00","TransId":"TRX-JSON"}`
@@ -446,7 +447,7 @@ func TestRefundVeCancel(t *testing.T) {
 		t.Errorf("işlem tipleri yanlış")
 	}
 
-	// Alan adı küçük harfle başlıyor; bankanın belgelediği hâli bu.
+	// Alan adı küçük harfle başlıyor. Bankanın belgelediği hâli bu.
 	if requests[0].Get("orgOrderId") != "ODMTEST1" {
 		t.Errorf("orijinal sipariş numarası = %q", requests[0].Get("orgOrderId"))
 	}
@@ -485,7 +486,7 @@ func TestCapture(t *testing.T) {
 }
 
 // Banka "iptal edilmedi" durumunda boş dizgi değil sabit bir tarih
-// döndürüyor; yalnızca alanın dolu olmasına bakmak yanlış sonuç verir.
+// döndürüyor. Yalnızca alanın dolu olmasına bakmak yanlış sonuç verir.
 func TestStatusBosIptalTarihi(t *testing.T) {
 	gateway, _ := stub(t, func(fields url.Values) string {
 		return `<InterPosResponse>

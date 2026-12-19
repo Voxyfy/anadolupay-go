@@ -2,27 +2,27 @@
 // sunar.
 //
 // VakıfBank, Ziraat Bankası ve İş Bankası'nın PayFlex kurulumları aynı
-// protokolü kullanır; banka adı yapılandırmada verilir.
+// protokolü kullanır. Banka adı yapılandırmada verilir.
 //
 // # Akış diğer bankalardan iki noktada ayrılır
 //
-// Birincisi: kart bilgisi önce MPI'ya gönderilir. Banka kartın 3D
+// Birincisi, kart bilgisi önce MPI'ya gönderilir. Banka kartın 3D
 // programına dâhil olup olmadığını ve doğrudan kartı çıkaran bankanın
 // ACS adresini döner. Yani 3D formu PayFlex'e değil, kartı çıkaran
 // bankaya POST edilir.
 //
-// İkincisi: provizyon isteği işlemi MpiTransactionId üzerinden bulur,
+// İkincisi, provizyon isteği işlemi MpiTransactionId üzerinden bulur,
 // kart bilgisi zorunlu değildir. Kart yine de gönderilebilir ama bazı
 // kurulumlar bunu 1127 ile reddediyor.
 //
 // # Taşıma
 //
 // Provizyon ve sorgu istekleri XML'in prmstr form alanı içinde gider.
-// MPI kayıt isteği ise düz form alanları bekler — XML gönderildiğinde
+// MPI kayıt isteği ise düz form alanları bekler. XML gönderildiğinde
 // alanları hiç okumaz ve yanıltıcı bir "2030 Invalid expire date"
 // döndürür.
 //
-// İmza kullanılmaz; kimlik doğrulama üye işyeri numarası ve şifresiyle
+// İmza kullanılmaz. Kimlik doğrulama üye işyeri numarası ve şifresiyle
 // yapılır. Başarı ölçütü ResultCode alanının "0000" olmasıdır.
 package payflex
 
@@ -100,7 +100,7 @@ type Config struct {
 	QueryAPIURL string
 
 	// MerchantType, alt bayi senaryosunda gönderilir. Sıfır bırakılırsa
-	// alan hiç gönderilmez; banka yalnızca 1 (ana bayi) ve 2 (alt bayi)
+	// alan hiç gönderilmez. Banka yalnızca 1 (ana bayi) ve 2 (alt bayi)
 	// tanır.
 	MerchantType int
 
@@ -274,7 +274,7 @@ func (g *Gateway) enroll(
 		fields["InstallmentCount"] = strconv.Itoa(data.Installments())
 	}
 
-	// Alt bayi senaryosu; tanımlı değilse alan hiç gönderilmez.
+	// Alt bayi senaryosu. Tanımlı değilse alan hiç gönderilmez.
 	if g.merchantType != 0 {
 		fields["MerchantType"] = strconv.Itoa(g.merchantType)
 
@@ -323,7 +323,7 @@ func (g *Gateway) enroll(
 
 	// Bazı kurulumlarda PaReq klasik bir 3DS bloğu değil, kendi kendini
 	// gönderen bir HTML sayfasının base64'üdür. O durumda doğrulama
-	// sayfası ACSUrl'de değil, sayfanın içindeki form hedefindedir —
+	// sayfası ACSUrl'de değil, sayfanın içindeki form hedefindedir.
 	// ACSUrl'e POST edildiğinde banka 400 döner.
 	if action, inputs := embeddedForm(paReq); action != "" {
 		return action, inputs, response, nil
@@ -404,14 +404,18 @@ func decodeEntities(value string) string {
 
 // Verify, ACS dönüşünü doğrular ve provizyonu tamamlar.
 //
-// Provizyon isteği sipariş bağlamına ihtiyaç duyar: banka işlemi
+// Provizyon isteği sipariş bağlamına ihtiyaç duyar. Banka işlemi
 // MpiTransactionId ile bulur ama sipariş numarası ve tutar dönüşte
 // gelmez.
 func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
-	// PayFlex dönüşü imza taşımaz; doğrulama MPI'nın bildirdiği Status
+	if err := driver.RejectDuplicateKeys(g.bank, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
+	// PayFlex dönüşü imza taşımaz. Doğrulama MPI'nın bildirdiği Status
 	// alanına dayanır. "Y" tam doğrulama, diğerleri başarısızdır.
 	if driver.Pick(data.Payload, "Status") != "Y" {
 		return anadolupay.VerificationResponse{
@@ -453,7 +457,7 @@ func (g *Gateway) Verify(
 		TransactionDeviceSource: "0",
 	}
 
-	// Tutar da MPI kaydından gelir; yalnızca çağıran verdiyse iletilir.
+	// Tutar da MPI kaydından gelir. Yalnızca çağıran verdiyse iletilir.
 	if amount := data.OrderString("amount"); amount != "" {
 		currencyName := data.OrderString("currency")
 		if currencyName == "" {
@@ -474,7 +478,7 @@ func (g *Gateway) Verify(
 		request.CurrencyCode = currency
 	}
 
-	// Kart zorunlu değildir: banka işlemi MpiTransactionId üzerinden
+	// Kart zorunlu değildir. Banka işlemi MpiTransactionId üzerinden
 	// bulur ve bazı kurulumlar kart gönderilmesini 1127 ile reddeder.
 	if card, err := cardFromOrder(data); err != nil {
 		return anadolupay.VerificationResponse{}, err
@@ -514,7 +518,7 @@ func (g *Gateway) Verify(
 	}, nil
 }
 
-// cardFromOrder, sipariş bağlamındaki kartı okur; verilmemişse nil.
+// cardFromOrder, sipariş bağlamındaki kartı okur. Verilmemişse nil.
 func cardFromOrder(data anadolupay.VerifyPaymentData) (*anadolupay.CardData, error) {
 	value, ok := data.Order["card"]
 	if !ok || value == nil {
@@ -580,9 +584,9 @@ func (g *Gateway) nonSecurePayment(
 
 // Refund, iade yapar.
 //
-// PayFlex iadeyi orijinal işlemin TransactionId değeriyle eşler; bu
+// PayFlex iadeyi orijinal işlemin TransactionId değeriyle eşler. Bu
 // değer metadata["transaction_id"] ile verilir. Verilmezse ödeme
-// numarasına düşülür — sipariş numarası ile işlem numarası aynı olan
+// numarasına düşülür. Sipariş numarası ile işlem numarası aynı olan
 // kurulumlarda bu çalışır.
 func (g *Gateway) Refund(
 	ctx context.Context,
@@ -730,9 +734,9 @@ func (g *Gateway) Status(
 
 // searchStatus, sorgu yanıtındaki durumu türetir.
 //
-// Servis tek bir durum alanı döndürmez: durum IsCanceled, IsRefunded
+// Servis tek bir durum alanı döndürmez. Durum IsCanceled, IsRefunded
 // gibi bayrakların birleşiminden okunur. Kısmî iade edilmiş bir işlem
-// hâlâ tahsil edilmiş sayılır; yalnızca tamamı iade edildiğinde iade
+// hâlâ tahsil edilmiş sayılır. Yalnızca tamamı iade edildiğinde iade
 // olur.
 func searchStatus(record map[string]any, amount string) anadolupay.OrderStatus {
 	if flag(record, "IsCanceled") || flag(record, "IsReversed") {
@@ -787,7 +791,7 @@ func (g *Gateway) SupportedRecurringFrequencies() []anadolupay.RecurringFrequenc
 
 // applyRecurring, tekrarlayan ödeme alanlarını kayıt isteğine ekler.
 //
-// PayFlex plan bitiş tarihini zorunlu tutar; onsuz istek reddedilir.
+// PayFlex plan bitiş tarihini zorunlu tutar. Onsuz istek reddedilir.
 func (g *Gateway) applyRecurring(data anadolupay.CreatePaymentData, fields map[string]string) error {
 	value, ok := data.Metadata["recurring"]
 	if !ok {
@@ -839,7 +843,7 @@ func (g *Gateway) applyRecurring(data anadolupay.CreatePaymentData, fields map[s
 
 // postXML, isteği prmstr form alanı içinde XML olarak gönderir.
 //
-// Belge XML bildirimi taşımaz: PayFlex alanı bildirimle birlikte
+// Belge XML bildirimi taşımaz. PayFlex alanı bildirimle birlikte
 // gönderildiğinde okumuyor.
 func (g *Gateway) postXML(
 	ctx context.Context,

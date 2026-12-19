@@ -3,7 +3,7 @@
 // # Akış
 //
 // Tosla'nın 3D akışı iki adımlıdır ve bu onu paketteki diğer
-// sürücülerden ayırır: önce sunucudan sunucuya bir ödeme oturumu açılır
+// sürücülerden ayırır. Önce sunucudan sunucuya bir ödeme oturumu açılır
 // (ThreeDSessionId alınır), sonra kart bilgileri o oturum kimliğiyle
 // birlikte müşteri tarayıcısından Tosla'ya POST edilir. Yani
 // CreatePayment ağa çıkar, ardından yine bir form döner.
@@ -12,7 +12,7 @@
 //
 //	hash = base64(sha512(secretKey + clientId + apiUser + rnd + timeSpan))
 //
-// Dönüş imzası farklı kurulur: Tosla imzaya giren alanların adlarını
+// Dönüş imzası farklı kurulur. Tosla imzaya giren alanların adlarını
 // yanıtın HashParameters alanında virgülle bildirir ve imza o alanların
 // değerlerinden hesaplanır.
 //
@@ -70,7 +70,7 @@ type Config struct {
 	Gateway3DURL string
 
 	// Gateway3DHostURL, müşterinin Tosla'nın kendi ödeme sayfasına
-	// yönlendirileceği adrestir; oturum kimliği sonuna eklenir. 3D Host
+	// yönlendirileceği adrestir. Oturum kimliği sonuna eklenir. 3D Host
 	// modeli için zorunlu.
 	Gateway3DHostURL string
 
@@ -146,8 +146,8 @@ func New(config Config) (*Gateway, error) {
 
 // CreatePayment, ödemeyi başlatır.
 //
-// 3D modellerinde önce sunucudan sunucuya bir ödeme oturumu açılır;
-// dönen yanıt 3D Host modelinde bir yönlendirme adresi, diğer
+// 3D modellerinde önce sunucudan sunucuya bir ödeme oturumu açılır.
+// Dönen yanıt 3D Host modelinde bir yönlendirme adresi, diğer
 // modellerde kart alanlarını taşıyan bir form olur.
 func (g *Gateway) CreatePayment(
 	ctx context.Context,
@@ -169,7 +169,7 @@ func (g *Gateway) CreatePayment(
 
 	raw := map[string]any{"threeDSessionId": sessionID}
 
-	// 3D Host: kart bilgileri Tosla'nın kendi sayfasında toplanır, satıcı
+	// 3D Host. Kart bilgileri Tosla'nın kendi sayfasında toplanır, satıcı
 	// sunucusuna hiç uğramaz. Müşteri GET ile yönlendirilir.
 	if normalized.Model == anadolupay.Model3DHost {
 		if g.gateway3DHostURL == "" {
@@ -215,7 +215,7 @@ func (g *Gateway) CreatePayment(
 }
 
 // PreAuthorize, tutarı bloke eder ama tahsil etmez. Akış normal ödemeyle
-// aynıdır; yalnızca açılan oturumun türü değişir.
+// aynıdır. Yalnızca açılan oturumun türü değişir.
 func (g *Gateway) PreAuthorize(
 	ctx context.Context,
 	data anadolupay.CreatePaymentData,
@@ -301,12 +301,16 @@ func (g *Gateway) nonSecurePayment(
 
 // Verify, Tosla'nın 3D dönüşünü doğrular.
 //
-// Tosla 3D Pay ve 3D Host modellerinde provizyonu kendisi tamamlar; bu
+// Tosla 3D Pay ve 3D Host modellerinde provizyonu kendisi tamamlar. Bu
 // yüzden dönüşten sonra ayrı bir provizyon isteği yoktur.
 func (g *Gateway) Verify(
 	_ context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "hash_mismatch",
@@ -336,7 +340,7 @@ func (g *Gateway) Verify(
 
 // checkCallbackHash, dönüş imzasını doğrular.
 //
-// İmzaya giren alanların adları sabit değil: Tosla onları yanıtın
+// İmzaya giren alanların adları sabit değil. Tosla onları yanıtın
 // HashParameters alanında virgülle bildirir ve imza o alanların
 // değerlerinin sırayla birleştirilmesiyle hesaplanır. ClientId ve
 // ApiUser dönüşte gelmediği için yapılandırmadan tamamlanır.
@@ -345,6 +349,17 @@ func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 	parameters := driver.Pick(payload, "HashParameters")
 
 	if incoming == "" || parameters == "" {
+		return false
+	}
+
+	// Zorunlu alan kümesi Tosla banka dönüş şemasına dayanır.
+	fields, ok := driver.ParseSignedFields(
+		parameters,
+		",",
+		[][]string{{"orderid"}, {"mdstatus"}, {"bankresponsecode"}, {"requeststatus"}},
+		[]string{"hash", "hashparameters"},
+	)
+	if !ok {
 		return false
 	}
 
@@ -358,12 +373,7 @@ func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 
 	var values strings.Builder
 
-	for _, field := range strings.Split(parameters, ",") {
-		field = strings.TrimSpace(field)
-		if field == "" {
-			continue
-		}
-
+	for _, field := range fields {
 		values.WriteString(driver.Pick(enriched, field))
 	}
 
@@ -391,7 +401,7 @@ func (g *Gateway) Refund(
 }
 
 // Cancel, gün sonu kapanmadan önce işlemi iptal eder. İptal işlemi hiç
-// olmamış gibi siler; iadeden farkı budur.
+// olmamış gibi siler. İadeden farkı budur.
 func (g *Gateway) Cancel(
 	ctx context.Context,
 	data anadolupay.RefundPaymentData,
@@ -470,7 +480,7 @@ func (g *Gateway) Status(
 
 // OrderHistory, siparişin hareket dökümünü döndürür.
 //
-// Durum sorgusu siparişin güncel hâlini verir; hareket dökümü o sipariş
+// Durum sorgusu siparişin güncel hâlini verir. Hareket dökümü o sipariş
 // üzerindeki tüm işlemleri sırasıyla listeler. Yanıt sağlayıcıya özel
 // olduğu için ham hâliyle iletilir.
 func (g *Gateway) OrderHistory(
@@ -486,14 +496,14 @@ func (g *Gateway) OrderHistory(
 
 // baseRequest, her isteğin taşıdığı kimlik ve imza alanlarını kurar.
 //
-// İmza rnd ve timeSpan alanlarını da kapsadığı için burada hesaplanır;
-// alanlar eklendikten sonra imzayı yeniden hesaplamak gerekmez, çünkü
+// İmza rnd ve timeSpan alanlarını da kapsadığı için burada hesaplanır.
+// Alanlar eklendikten sonra imzayı yeniden hesaplamak gerekmez, çünkü
 // Tosla imzaya yalnızca bu beş değeri katar.
 func (g *Gateway) baseRequest() map[string]any {
 	random, err := driver.RandomHex(driverName, randomLength)
 	if err != nil {
 		// RandomHex yalnızca sistemin rastgelelik kaynağı çalışmazsa
-		// hata verir; o durumda imzasız istek atmak yerine boş bir
+		// hata verir. O durumda imzasız istek atmak yerine boş bir
 		// değerle devam edip sağlayıcının reddetmesini beklemek yanlış
 		// olurdu. Bu yüzden çağıran taraf hatayı post() üzerinden alır.
 		random = ""
@@ -583,8 +593,8 @@ func mapReversal(response map[string]any) anadolupay.RefundResponse {
 	return result
 }
 
-// installmentCount, taksit sayısını Tosla'nın beklediği biçime çevirir:
-// tek çekim sıfırdır.
+// installmentCount, taksit sayısını Tosla'nın beklediği biçime çevirir.
+// Tek çekim sıfırdır.
 func installmentCount(data anadolupay.CreatePaymentData) int {
 	if data.Installments() > 1 {
 		return data.Installments()

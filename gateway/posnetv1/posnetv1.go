@@ -3,7 +3,7 @@
 //
 // PosNet'in JSON tabanlı yeni sürümüdür. Yapı Kredi'nin XML tabanlı
 // PosNet'inden (bkz. gateway/posnet) farklı olarak paket
-// (data1/data2/sign) mekanizması yoktur; akış Garanti ve NestPay
+// (data1/data2/sign) mekanizması yoktur. Akış Garanti ve NestPay
 // sürücülerinin akışına benzer.
 //
 // # Protokol
@@ -18,10 +18,10 @@
 //
 // # Sipariş numarası
 //
-// Banka sabit uzunlukta sipariş numarası bekler: ödemede 20, iade,
+// Banka sabit uzunlukta sipariş numarası bekler. Ödemede 20, iade,
 // iptal ve durum sorgusunda 24 karakter. Kısa numaralar soldan sıfırla
 // doldurulur. 3D Secure ile alınan siparişler sorgulanırken numara
-// TDS_ önekiyle gönderilir — önek olmadan banka siparişi tanımaz.
+// TDS_ önekiyle gönderilir. Önek olmadan banka siparişi tanımaz.
 package posnetv1
 
 import (
@@ -83,7 +83,7 @@ var currencyCodes = map[string]string{
 // sonuçlarıdır.
 //
 // 2, 3 ve 4 tam doğrulama değildir (kart ya da banka 3D'ye kayıtlı
-// değil) ama bankanın kabul ettiği sonuçlardır; sorumluluk satıcıda
+// değil) ama bankanın kabul ettiği sonuçlardır. Sorumluluk satıcıda
 // kalır.
 var acceptedMdStatuses = map[string]bool{"1": true, "2": true, "3": true, "4": true}
 
@@ -253,7 +253,7 @@ func (g *Gateway) formFields(data anadolupay.CreatePaymentData) (map[string]stri
 	}
 
 	if data.Model == anadolupay.Model3DHost {
-		// UseOOS=1: kart bilgileri bankanın ortak ödeme sayfasında
+		// UseOOS=1 kart bilgileri bankanın ortak ödeme sayfasında
 		// toplanır.
 		fields["UseOOS"] = "1"
 		fields["MacParams"] = "MerchantNo:TerminalNo:Amount"
@@ -274,7 +274,7 @@ func (g *Gateway) formFields(data anadolupay.CreatePaymentData) (map[string]stri
 	}
 
 	// Form MAC'i MacParams'ta bildirilen adlarla değil, bankanın
-	// beklediği sabit sırayla hesaplanır: alan adları (Cvc2/ExpireDate)
+	// beklediği sabit sırayla hesaplanır. Alan adları (Cvc2/ExpireDate)
 	// istek alan adlarıyla (Cvv/ExpiredDate) örtüşmüyor.
 	fields["Mac"] = g.hash(strings.Join([]string{
 		fields["MerchantNo"],
@@ -294,6 +294,10 @@ func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "mac_mismatch",
@@ -310,7 +314,7 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	provision, err := g.provision(ctx, data.Payload)
+	provision, err := g.provision(ctx, data)
 	if err != nil {
 		return anadolupay.VerificationResponse{}, err
 	}
@@ -338,16 +342,53 @@ func (g *Gateway) Verify(
 // provision, 3D doğrulamasından sonra satışı tamamlar.
 func (g *Gateway) provision(
 	ctx context.Context,
-	payload map[string]any,
+	data anadolupay.VerifyPaymentData,
 ) (map[string]any, error) {
-	installment, _ := strconv.Atoi(driver.Pick(payload, "InstallmentCount"))
+	payload := data.Payload
 
+	installmentRaw := driver.Pick(payload, "InstallmentCount")
 	currency := driver.Pick(payload, "CurrencyCode")
+	amountRaw := driver.Pick(payload, "Amount")
+
+	if orderMoney, ok, err := driver.OrderMoney(data); err != nil {
+		return nil, err
+	} else if ok {
+		expectedAmount := orderMoney.MinorUnitsString()
+		if err := driver.AssertOrderFieldMatches(driverName, "Amount", expectedAmount, amountRaw); err != nil {
+			return nil, err
+		}
+
+		amountRaw = expectedAmount
+	}
+
+	if orderCurrency := data.OrderString("currency"); orderCurrency != "" {
+		expectedCurrency, err := currencyCode(orderCurrency)
+		if err != nil {
+			return nil, err
+		}
+
+		if err := driver.AssertOrderFieldMatches(driverName, "CurrencyCode", expectedCurrency, currency); err != nil {
+			return nil, err
+		}
+
+		currency = expectedCurrency
+	}
+
 	if currency == "" {
 		currency = "TL"
 	}
 
-	amount, _ := strconv.ParseInt(driver.Pick(payload, "Amount"), 10, 64)
+	if orderInstallment, ok := driver.OrderInstallment(data); ok {
+		expectedInstallment := formatInstallment(orderInstallment)
+		if err := driver.AssertOrderFieldMatches(driverName, "InstallmentCount", expectedInstallment, installmentRaw); err != nil {
+			return nil, err
+		}
+
+		installmentRaw = expectedInstallment
+	}
+
+	installment, _ := strconv.Atoi(installmentRaw)
+	amount, _ := strconv.ParseInt(amountRaw, 10, 64)
 	mdStatus, _ := strconv.Atoi(driver.Pick(payload, "MdStatus"))
 
 	secure := map[string]any{
@@ -390,7 +431,7 @@ func (g *Gateway) provision(
 // checkCallbackHash, dönüş MAC'ini doğrular.
 //
 // MAC'e giren alan adları bankanın kendi bildirdiği MacParams alanından
-// okunur; sabit bir liste kullanmak modele göre değişen alan kümesinde
+// okunur. Sabit bir liste kullanmak modele göre değişen alan kümesinde
 // tutmaz.
 func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 	incoming := driver.Pick(payload, "Mac")
@@ -400,13 +441,21 @@ func (g *Gateway) checkCallbackHash(payload map[string]any) bool {
 		return false
 	}
 
+	// Zorunlu alan kümesi Albaraka PosNet v1 banka dönüş şemasına dayanır.
+	// Gerçek MacParams OrderId içermez ve bu sürücü her zaman provizyona gider.
+	fields, ok := driver.ParseSignedFields(
+		parameters,
+		":",
+		[][]string{{"mdstatus"}},
+		[]string{"mac", "macparams"},
+	)
+	if !ok {
+		return false
+	}
+
 	var values strings.Builder
 
-	for _, field := range strings.Split(parameters, ":") {
-		if field == "" {
-			continue
-		}
-
+	for _, field := range fields {
 		values.WriteString(driver.Pick(payload, field))
 	}
 
@@ -507,7 +556,7 @@ func (g *Gateway) Cancel(
 // reversalRequest, iade ve iptalin ortak gövdesini kurar.
 //
 // Banka işlemi ya kendi referans kodundan ya sipariş numarasından
-// bulur. Referans kodu varsa o kullanılır; yoksa sipariş numarası
+// bulur. Referans kodu varsa o kullanılır. Yoksa sipariş numarası
 // ödeme modeline göre biçimlendirilir.
 func (g *Gateway) reversalRequest(data anadolupay.RefundPaymentData) (map[string]any, error) {
 	model := data.MetaString("payment_model")
@@ -542,7 +591,7 @@ func (g *Gateway) reversalRequest(data anadolupay.RefundPaymentData) (map[string
 		request["OrderId"] = orderID
 	}
 
-	// Kısmi iade yalnızca 3D'siz işlemlerde tutar taşır; 3D akışında
+	// Kısmi iade yalnızca 3D'siz işlemlerde tutar taşır. 3D akışında
 	// banka tutarı kendi kaydından okur.
 	if model == string(anadolupay.ModelNonSecure) && data.Amount != nil {
 		currency, err := currencyCode(data.Amount.Currency())
@@ -654,7 +703,7 @@ func (g *Gateway) Status(
 
 	transaction := lastTransaction(response["TransactionData"])
 
-	// Siparişin son durumunu belirleyen, son işlemin tipidir: iade
+	// Siparişin son durumunu belirleyen, son işlemin tipidir. İade
 	// edilmiş bir siparişin satış kaydı hâlâ yerinde durur.
 	var status anadolupay.OrderStatus
 
@@ -688,7 +737,7 @@ func (g *Gateway) Status(
 
 // lastTransaction, işlem kaydını döndürür.
 //
-// Banka tek işlemde nesne, birden çok işlemde dizi döndürüyor; siparişin
+// Banka tek işlemde nesne, birden çok işlemde dizi döndürüyor. Siparişin
 // güncel durumunu belirleyen son kayıttır.
 func lastTransaction(value any) map[string]any {
 	switch typed := value.(type) {
@@ -724,7 +773,7 @@ func (g *Gateway) macFromParams(request map[string]any, parameters string) strin
 // findNested, iç içe istek gövdesinde bir alanı arar.
 //
 // Alan adları MACParams'ta düz bir listeyle bildiriliyor ama kimi
-// alanlar (CavvData, Cvc2) iç bloklarda duruyor; adı nerede geçiyorsa
+// alanlar (CavvData, Cvc2) iç bloklarda duruyor. Adı nerede geçiyorsa
 // oradan okunur.
 func findNested(request map[string]any, key string) string {
 	if value, ok := request[key]; ok {
@@ -796,7 +845,7 @@ func formatOrderID(orderID string, length int, prefix string) (string, error) {
 	return prefix + strings.Repeat("0", limit-len(orderID)) + orderID, nil
 }
 
-// formatInstallment, taksit adedini bankanın kodlamasına çevirir; tek
+// formatInstallment, taksit adedini bankanın kodlamasına çevirir. Tek
 // çekim "0" ile bildirilir.
 func formatInstallment(installment int) string {
 	if installment > 1 {

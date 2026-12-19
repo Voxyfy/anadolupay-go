@@ -24,7 +24,7 @@ const (
 	testSecretKey      = "3230323330393034313735303032363236"
 )
 
-// testClock, isteklerin zaman damgasını sabitler; imza doğrulaması
+// testClock, isteklerin zaman damgasını sabitler. İmza doğrulaması
 // damganın istekle birebir aynı olmasına dayanıyor.
 var testClock = time.Date(2026, 8, 22, 14, 30, 5, 0, time.UTC)
 
@@ -241,8 +241,8 @@ func TestUcBoyutluFormAlanlari(t *testing.T) {
 		t.Fatalf("randomNumber %d karakter olmalı, gelen %d", randomLength, len(fields["randomNumber"]))
 	}
 
-	// İmza, alanları sabit sırada ayraçsız birleştirerek üretilir;
-	// formda olmayan alanlar boş dizgi olarak imzaya girer.
+	// İmza, alanları sabit sırada ayraçsız birleştirerek üretilir.
+	// Formda olmayan alanlar boş dizgi olarak imzaya girer.
 	var concatenated strings.Builder
 	for _, field := range hashFieldOrder {
 		concatenated.WriteString(fields[field])
@@ -254,7 +254,7 @@ func TestUcBoyutluFormAlanlari(t *testing.T) {
 }
 
 func TestUcBoyutluFormAlanSirasiSabit(t *testing.T) {
-	// Sıra bankaca sabitlenmiştir; bozulması tüm 3D akışını kırar.
+	// Sıra bankaca sabitlenmiştir. Bozulması tüm 3D akışını kırar.
 	if len(hashFieldOrder) != 22 {
 		t.Fatalf("imza 22 alan bekliyor, tanımlı: %d", len(hashFieldOrder))
 	}
@@ -368,7 +368,7 @@ func TestGuvenliOlmayanOdemeVeGovdeImzasi(t *testing.T) {
 		t.Fatalf("beklenmeyen adres: %s", sent[0].path)
 	}
 
-	// İmza, gövdenin gönderilen hâli üzerinden hesaplanır; çözümlenip
+	// İmza, gövdenin gönderilen hâli üzerinden hesaplanır. Çözümlenip
 	// yeniden serileştirilmiş bir gövde farklı bir imza üretir.
 	if got := sent[0].header.Get("auth-hash"); got != sign(sent[0].raw) {
 		t.Fatal("auth-hash başlığı gövdeyle uyuşmuyor")
@@ -521,7 +521,7 @@ func TestDesteklenenTekrarFrekanslari(t *testing.T) {
 // callback, bankanın 3D dönüşünü imzalayarak üretir.
 func callback(fields map[string]string, params ...string) map[string]any {
 	if len(params) == 0 {
-		params = []string{"responseCode", "orderId", "amount", "secureId"}
+		params = []string{"responseCode", "orderId", "mdStatus", "amount", "secureId"}
 	}
 
 	var values strings.Builder
@@ -545,6 +545,7 @@ func successfulCallback(model string) map[string]any {
 	return callback(map[string]string{
 		"responseCode":  successCode,
 		"orderId":       "ODMTEST1",
+		"mdStatus":      "1",
 		"amount":        "199.90",
 		"currencyCode":  "949",
 		"installCount":  "1",
@@ -598,24 +599,31 @@ func TestDogrulamaUcBoyutluProvizyonIster(t *testing.T) {
 }
 
 func TestDogrulamaPayModelindeProvizyonIstemez(t *testing.T) {
-	for _, model := range []string{"3D_PAY", "3D_PAY_HOSTING"} {
+	cases := []struct {
+		raw   string
+		model anadolupay.PaymentModel
+	}{
+		{"3D_PAY", anadolupay.Model3DPay},
+		{"3D_PAY_HOSTING", anadolupay.Model3DHost},
+	}
+
+	for _, tc := range cases {
 		gateway, records := stub(t, func(map[string]any) map[string]any { return approved(nil) })
 
 		response, err := gateway.Verify(context.Background(), anadolupay.VerifyPaymentData{
-			Payload: successfulCallback(model),
+			Payload: successfulCallback(tc.raw),
+			Order:   map[string]any{"payment_model": tc.model},
 		})
 		if err != nil {
-			t.Fatalf("%s doğrulaması başarısız: %v", model, err)
+			t.Fatalf("%s doğrulaması başarısız: %v", tc.raw, err)
 		}
 
 		if !response.Success {
-			t.Fatalf("%s: başarılı doğrulama beklenirdi", model)
+			t.Fatalf("%s: başarılı doğrulama beklenirdi", tc.raw)
 		}
 
-		// Bu modellerde provizyon banka tarafında tamamlanır; ikinci bir
-		// istek çift çekime yol açar.
 		if len(records.all()) != 0 {
-			t.Fatalf("%s modelinde ek istek gitmemeli", model)
+			t.Fatalf("%s modelinde ek istek gitmemeli", tc.raw)
 		}
 	}
 }
@@ -643,6 +651,7 @@ func TestDogrulamaBasarisizDonusProvizyonaGitmez(t *testing.T) {
 	payload := callback(map[string]string{
 		"responseCode": "VPS-1112",
 		"orderId":      "ODMTEST1",
+		"mdStatus":     "0",
 		"amount":       "199.90",
 		"secureId":     "1234567890123456",
 	})
@@ -736,6 +745,7 @@ func TestDogrulamaEksikAlanlarVarsayilanaDuser(t *testing.T) {
 	payload := callback(map[string]string{
 		"responseCode": successCode,
 		"orderId":      "ODMTEST1",
+		"mdStatus":     "1",
 		"amount":       "199.90",
 		"secureId":     "1234567890123456",
 	})
@@ -922,7 +932,7 @@ func TestIptalIstegi(t *testing.T) {
 		t.Fatalf("iptal kodu %s olmalı, gelen: %v", txnCodeCancel, body["txnCode"])
 	}
 
-	// İptalde tutar gönderilmez; işlemin tamamı geri alınır.
+	// İptalde tutar gönderilmez. İşlemin tamamı geri alınır.
 	if _, ok := body["transaction"]; ok {
 		t.Fatal("iptal isteğinde tutar bloğu gönderilmemeli")
 	}
@@ -1042,7 +1052,7 @@ func TestHareketDokumu(t *testing.T) {
 func TestDurumSorgusuUygulanmaz(t *testing.T) {
 	gateway, _ := stub(t, func(map[string]any) map[string]any { return approved(nil) })
 
-	// Akbank'ın yeni API'si tekil durum sorgusu sunmuyor; yetenek
+	// Akbank'ın yeni API'si tekil durum sorgusu sunmuyor. Yetenek
 	// denetiminin bunu bildirmesi gerekiyor.
 	if _, ok := any(gateway).(anadolupay.StatusQuerier); ok {
 		t.Fatal("Akbank durum sorgusu desteklemiyor, StatusQuerier uygulanmamalı")

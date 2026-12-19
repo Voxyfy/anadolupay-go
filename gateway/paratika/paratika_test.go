@@ -157,7 +157,7 @@ func TestNewEksikYapilandirma(t *testing.T) {
 }
 
 func TestKimlikAlanlariHerIstegeEklenir(t *testing.T) {
-	// Paratika istek imzası kullanmaz; kimlik bu üç alanla doğrulanır.
+	// Paratika istek imzası kullanmaz. Kimlik bu üç alanla doğrulanır.
 	gateway, records := stub(t, func(url.Values) map[string]any {
 		return map[string]any{"responseCode": approved}
 	})
@@ -219,7 +219,7 @@ func TestUcBoyutluOturumVeFormAlanlari(t *testing.T) {
 		t.Fatalf("müşteri iletişim alanları eksik: %v", fields)
 	}
 
-	// Klasik 3D yalnızca kimlik doğrular; auth3d ucuna gidilir.
+	// Klasik 3D yalnızca kimlik doğrular. auth3d ucuna gidilir.
 	if !strings.HasSuffix(response.FormAction, "/post/auth3d/SES-1") {
 		t.Fatalf("beklenmeyen form adresi: %s", response.FormAction)
 	}
@@ -256,7 +256,7 @@ func TestSepetSatiriIkiKezKodlanir(t *testing.T) {
 	}
 
 	// Form gövdesi çözüldükten sonra elde kalan değer hâlâ URL
-	// kodludur: Paratika JSON taşıyan alanları kodlanmış bekliyor.
+	// kodludur. Paratika JSON taşıyan alanları kodlanmış bekliyor.
 	raw := records.all()[0].fields.Get("ORDERITEMS")
 
 	if strings.HasPrefix(raw, "[") {
@@ -281,7 +281,7 @@ func TestSepetSatiriIkiKezKodlanir(t *testing.T) {
 		t.Fatalf("sepet satırı yanlış: %v", items[0])
 	}
 
-	// Tutar sayı olarak gider; kayan nokta gösterimi bozulmamalı.
+	// Tutar sayı olarak gider. Kayan nokta gösterimi bozulmamalı.
 	if items[0]["amount"] != 199.90 {
 		t.Fatalf("sepet tutarı yanlış: %v", items[0]["amount"])
 	}
@@ -570,7 +570,7 @@ func callback(fields map[string]string) map[string]any {
 	payload["sdSha512"] = hex.EncodeToString(sum[:])
 
 	// SD_SHA512 dokümanda "kullanma" işaretli olduğu hâlde örnek
-	// yanıtlarda geliyor; sürücü buna bakmamalı.
+	// yanıtlarda geliyor. Sürücü buna bakmamalı.
 	payload["SD_SHA512"] = "kullanilmamali"
 
 	return payload
@@ -628,6 +628,7 @@ func TestDogrulamaPayModelindeSatisIstemez(t *testing.T) {
 			"random":            "rastgele",
 			"pgTranId":          "PG-9",
 		}),
+		Order: map[string]any{"payment_model": anadolupay.Model3DPay},
 	})
 	if err != nil {
 		t.Fatalf("doğrulama başarısız: %v", err)
@@ -637,7 +638,7 @@ func TestDogrulamaPayModelindeSatisIstemez(t *testing.T) {
 		t.Fatalf("beklenmeyen yanıt: %+v", response)
 	}
 
-	// 3D Pay ve 3D Host'ta satışı Paratika tamamlar; ikinci istek çift
+	// 3D Pay ve 3D Host'ta satışı Paratika tamamlar. İkinci istek çift
 	// çekim demektir.
 	if len(records.all()) != 0 {
 		t.Fatalf("ek istek gitmemeli, gelen: %v", records.actions())
@@ -741,7 +742,7 @@ func TestDogrulamaEskiImzaAlaniKabulEdilmez(t *testing.T) {
 		return map[string]any{"responseCode": approved}
 	})
 
-	// SD_SHA512 doğru hesaplanmış olsa bile kabul edilmemeli: doküman
+	// SD_SHA512 doğru hesaplanmış olsa bile kabul edilmemeli. Doküman
 	// bu alanı "kullanma" olarak işaretliyor.
 	payload := map[string]any{
 		"responseCode":      approved,
@@ -773,7 +774,7 @@ func TestDogrulamaGizliAnahtarYoksaReddedilir(t *testing.T) {
 		t.Fatalf("geçit kurulamadı: %v", err)
 	}
 
-	// İmza doğrulanacak ama anahtar yok: sessizce geçmek yerine
+	// İmza doğrulanacak ama anahtar yok. Sessizce geçmek yerine
 	// reddetmek doğru davranış.
 	_, err = gateway.Verify(context.Background(), anadolupay.VerifyPaymentData{
 		Payload: map[string]any{"responseCode": approved, "sdSha512": "abc"},
@@ -804,6 +805,7 @@ func TestDogrulamaImzaKontroluKapatilabilir(t *testing.T) {
 
 	response, err := gateway.Verify(context.Background(), anadolupay.VerifyPaymentData{
 		Payload: map[string]any{"responseCode": approved, "merchantPaymentId": "ODMTEST1"},
+		Order:   map[string]any{"payment_model": anadolupay.Model3DPay},
 	})
 	if err != nil {
 		t.Fatalf("doğrulama başarısız: %v", err)
@@ -1104,7 +1106,7 @@ func TestDurumSorgusuBulunamadi(t *testing.T) {
 	cases := []map[string]any{
 		// Hiç işlem yok.
 		{"responseCode": approved, "transactionList": []any{}},
-		// Yalnızca iade kaydı var; ana işlem yok.
+		// Yalnızca iade kaydı var. Ana işlem yok.
 		transactions(map[string]any{"transactionType": "REFUND", "transactionStatus": "AP", "amount": "50.00"}),
 	}
 
@@ -1217,7 +1219,7 @@ func TestBinSorgusuEksikAlanlar(t *testing.T) {
 		t.Fatalf("sorgu başarısız: %v", err)
 	}
 
-	// Sağlayıcı bildirmediğinde alanlar nil kalır; "hayır" demek yanlış
+	// Sağlayıcı bildirmediğinde alanlar nil kalır. "hayır" demek yanlış
 	// olur.
 	if response.Commercial != nil || response.Domestic != nil {
 		t.Fatalf("bildirilmeyen alanlar nil kalmalı: %+v", response)
@@ -1262,7 +1264,7 @@ func TestTaksitSecenekleri(t *testing.T) {
 		t.Fatalf("üç seçenek beklenirdi, gelen: %d", len(options))
 	}
 
-	// Liste POS adıyla birlikte düzleştirilir; aynı taksit adedi birden
+	// Liste POS adıyla birlikte düzleştirilir. Aynı taksit adedi birden
 	// çok POS'ta bulunabilir.
 	if options[0].Count != 1 || options[0].BankName != "AKBANK" {
 		t.Fatalf("ilk seçenek yanlış: %+v", options[0])
@@ -1272,7 +1274,7 @@ func TestTaksitSecenekleri(t *testing.T) {
 		t.Fatalf("komisyon oranı eşlenmedi: %+v", options[1])
 	}
 
-	// Oran bildirilmediğinde nil kalır; sıfır komisyon demek değildir.
+	// Oran bildirilmediğinde nil kalır. Sıfır komisyon demek değildir.
 	if options[2].CommissionRate != nil {
 		t.Fatalf("bildirilmeyen oran nil kalmalı: %+v", options[2])
 	}

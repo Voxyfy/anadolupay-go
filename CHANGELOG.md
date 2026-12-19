@@ -3,6 +3,41 @@
 `github.com/Voxyfy/anadolupay-go` üzerindeki tüm kayda değer
 değişiklikler bu dosyada tutulur.
 
+## Yayımlanmamış
+
+### Yeni sürücü — Stripe
+
+- `gateway/stripe` paketi eklendi: Stripe Checkout Sessions (`3d_host`),
+  sunucu taraflı oturum doğrulaması, tam ve kısmi iade, yakalanmamış
+  ödeme iptali, ön provizyon ve kapama, durum sorgusu, sıfır/üç ondalıklı
+  para birimi dönüşümü ve ham gövde üzerinden `Stripe-Signature` webhook
+  doğrulaması. Sıfır harici bağımlılıkla çalışır.
+
+### Güvenlik sıkılaştırmaları
+
+- `Verify` girişlerinde harf duyarsız yinelenen anahtarlar reddedilir;
+  `internal/driver.Pick` çakışan harf düzenlerinde rastgele seçim yapmaz.
+- Alan listesiyle imza doğrulayan sürücülerde (Garanti, InterPos, Akbank
+  POS, Tosla, PosNet v1) zorunlu alan kümesi ve yasaklı alan kontrolü
+  eklendi; Garanti'de `oid` ve `orderid` birlikte geliyorsa eşitlik
+  aranır.
+- Ödeme modeli tespiti sıkılaştırıldı: `VerifyPaymentData.Order` içindeki
+  `payment_model` / `model` alanı önceliklidir; callback'teki model alanı
+  yalnızca imzalı listede yer alıyorsa dikkate alınır, aksi hâlde klasik
+  3D (provizyon) yolu seçilir. PayFor ve Paratika'da model yalnızca
+  sipariş bağlamından okunur.
+- Provizyon yollarında sipariş bağlamında `amount`, `currency` veya
+  `installment` verilmişse değerler bağlamdan alınır ve callback değeriyle
+  uyuşmazlık reddedilir.
+- PosNet form alanı XML logları kodlanmamış hâliyle `ScrubBody` üzerinden
+  geçirilir; temizleyiciye eksik hassas alan adları, JSON sayısal değer
+  maskelemesi ve boşluklu/tireli kart numarası maskelemesi eklendi.
+- Tutar verilmeden yapılan iadelerde (Garanti, PosNet, PayTR) varsayılan
+  tutar gönderilmek yerine açık hata verilir; Garanti'de 1 kuruş varsayımı
+  yalnızca iptal dalında kalır.
+- `bankxml.Decode` DTD/ENTITY bildirimlerini reddeder ve hata bağlamındaki
+  gövdeyi `ScrubBody` ile maskeler.
+
 ## v1.0.1 - 2026-08-23
 
 Yalnızca doküman ve depo düzeni. Go kodunda değişiklik yok; bu sürümü

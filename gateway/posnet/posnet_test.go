@@ -64,7 +64,7 @@ func stub(t *testing.T, handler func(request map[string]any) string) (*Gateway, 
 		values, _ := url.ParseQuery(string(raw))
 		document := values.Get("xmldata")
 
-		// Alan yüzde kodlu Latin-5 baytlar taşır; url.ParseQuery baytları
+		// Alan yüzde kodlu Latin-5 baytlar taşır. url.ParseQuery baytları
 		// çözer ama kodlamayı çevirmez.
 		request, _ := bankxml.Decode([]byte(document), charset.Latin5)
 
@@ -154,7 +154,7 @@ func TestSecurityData(t *testing.T) {
 }
 
 // PosNet para birimini sayısal ISO koduyla değil iki harfli kısaltmayla
-// bekler; sayısal kod E190 ile reddedilir.
+// bekler. Sayısal kod E190 ile reddedilir.
 func TestParaBirimiKisaltmasi(t *testing.T) {
 	tests := map[string]string{"TRY": "TL", "try": "TL", "USD": "US", "EUR": "EU"}
 
@@ -174,7 +174,7 @@ func TestParaBirimiKisaltmasi(t *testing.T) {
 	}
 }
 
-// Taksit alanı iki haneli; tek çekim "00".
+// Taksit alanı iki haneli. Tek çekim "00".
 func TestTaksitAlani(t *testing.T) {
 	tests := map[int]string{0: "00", 1: "00", 3: "03", 12: "12"}
 
@@ -188,7 +188,7 @@ func TestTaksitAlani(t *testing.T) {
 	}
 }
 
-// Sipariş numarası sabit uzunluğa doldurulur; uzun numara sessizce
+// Sipariş numarası sabit uzunluğa doldurulur. Uzun numara sessizce
 // kesilmez çünkü kesilen numara başka bir siparişle çakışabilir.
 func TestSiparisNumarasiBicimi(t *testing.T) {
 	got, err := formatOrderID("ODMTEST1", orderIDLength, "")
@@ -224,7 +224,7 @@ func TestSiparisNumarasiBicimi(t *testing.T) {
 	}
 }
 
-// 3D akışı üç istekli: ilk adım bankadan paketleri alır.
+// 3D akışı üç istekli. İlk adım bankadan paketleri alır.
 func TestCreatePayment3DPaketleriAlir(t *testing.T) {
 	gateway, captured := stub(t, func(request map[string]any) string {
 		return `<posnetResponse>
@@ -379,7 +379,7 @@ func callbackPayload() map[string]any {
 	}
 }
 
-// Doğrulama iki istek atar: önce çözümleme, sonra provizyon.
+// Doğrulama iki istek atar. Önce çözümleme, sonra provizyon.
 func TestVerifyUcAdimliAkis(t *testing.T) {
 	gateway, captured := stub(t, func(request map[string]any) string {
 		if _, ok := request["oosResolveMerchantData"]; ok {
@@ -669,8 +669,10 @@ func TestRefundSiparisNumarasiyla(t *testing.T) {
 		return `<posnetResponse><approved>1</approved></posnetResponse>`
 	})
 
+	amount := anadolupay.FromMinorUnits(5000, "TRY")
 	if _, err := gateway.Refund(context.Background(), anadolupay.RefundPaymentData{
 		PaymentID: "ODMTEST1",
+		Amount:    &amount,
 	}); err != nil {
 		t.Fatalf("beklenmeyen hata: %v", err)
 	}
@@ -802,7 +804,7 @@ func TestStatus(t *testing.T) {
 	}
 }
 
-// Aynı sipariş için birden çok işlem dönebilir; sonuncusu geçerlidir.
+// Aynı sipariş için birden çok işlem dönebilir. Sonuncusu geçerlidir.
 func TestStatusSonIslemGecerli(t *testing.T) {
 	gateway, _ := stub(t, func(request map[string]any) string {
 		return `<posnetResponse>
@@ -831,7 +833,7 @@ func TestStatusDurumEslemesi(t *testing.T) {
 		"void":    anadolupay.StatusCancelled,
 		"return":  anadolupay.StatusRefunded,
 		"auth":    anadolupay.StatusPreAuthorized,
-		// Tanınmayan durum ödenmiş sayılır; sorgu yanıtı yalnızca
+		// Tanınmayan durum ödenmiş sayılır. Sorgu yanıtı yalnızca
 		// gerçekleşmiş bir işlem için döner.
 		"bilinmeyen": anadolupay.StatusPaid,
 	}

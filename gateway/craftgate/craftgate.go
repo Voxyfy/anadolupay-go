@@ -3,27 +3,27 @@
 //
 // Craftgate bir bankanın sanal POS'u değil, birden çok POS'u tek API
 // arkasında toplayan bir platformdur. Bu yüzden akış paketteki banka
-// sürücülerinden iki noktada ayrılır:
+// sürücülerinden iki noktada ayrılır.
 //
 //   - Müşteri bir banka geçidine form POST edilmez. 3ds-init ucu hazır
 //     bir HTML sayfası (base64) döner ve sayfa doğrudan tarayıcıya
-//     basılır; bkz. [anadolupay.PaymentResponse.HTMLContent].
+//     basılır. Bkz. [anadolupay.PaymentResponse.HTMLContent].
 //   - Tutarlar kuruş değil ondalık sayı olarak gönderilir (price).
 //
 // # İmzalar
 //
-// Üç ayrı imza vardır ve üçünün de anahtarı farklıdır:
+// Üç ayrı imza vardır ve üçünün de anahtarı farklıdır.
 //
 //	x-signature = base64(sha256(
 //	    baseURL + path + apiKey + secretKey + rndKey + gövde
 //	))
 //
-// API imzası gövdenin **gönderilen baytları** üzerinden hesaplanır; bu
+// API imzası gövdenin **gönderilen baytları** üzerinden hesaplanır. Bu
 // yüzden gövde bir kez kodlanır ve aynı dizgi hem imzalanıp hem
 // gönderilir.
 //
 // 3D dönüş imzası panelden alınan 3D Secure Callback Key ile ve farklı
-// bir şemayla hesaplanır: sha256 onaltılık ve "###" ayracı.
+// bir şemayla hesaplanır. sha256 onaltılık ve "###" ayracı.
 //
 // Webhook imzası ise Merchant Hook Key ile hmac-sha256 üretir ve
 // gövdenin tamamı değil dört alanın birleşimi üzerinden hesaplanır.
@@ -69,7 +69,7 @@ const (
 	// completeStatusWaiting, 3D dönüşünde ödemenin hâlâ tamamlanmayı
 	// beklediğini bildirir.
 	//
-	// Craftgate bazı kurulumlarda provizyonu kendisi kapatıyor; yalnızca
+	// Craftgate bazı kurulumlarda provizyonu kendisi kapatıyor. Yalnızca
 	// bu değer geldiğinde 3ds-complete isteği gönderilmelidir, aksi
 	// hâlde çift çekim olur.
 	completeStatusWaiting = "WAITING"
@@ -107,14 +107,14 @@ type Config struct {
 	// imzası doğrulanacaksa zorunludur.
 	CallbackKey string
 
-	// MerchantHookKey, panelden alınan webhook anahtarıdır; bkz.
+	// MerchantHookKey, panelden alınan webhook anahtarıdır. Bkz.
 	// [Gateway.VerifyWebhookSignature].
 	MerchantHookKey string
 
-	// PaymentGroup, Craftgate'in ödeme grubudur; verilmezse "PRODUCT".
+	// PaymentGroup, Craftgate'in ödeme grubudur. Verilmezse "PRODUCT".
 	PaymentGroup string
 
-	// Lang, isteklere eklenen dil başlığıdır; verilmezse "tr".
+	// Lang, isteklere eklenen dil başlığıdır. Verilmezse "tr".
 	Lang string
 
 	// DisableHashVerification, dönüş imzasının doğrulanmasını kapatır.
@@ -197,7 +197,7 @@ func New(config Config) (*Gateway, error) {
 
 // CreatePayment, ödemeyi başlatır.
 //
-// 3D akışında Craftgate hazır bir HTML sayfası döndürür; yanıt bu yüzden
+// 3D akışında Craftgate hazır bir HTML sayfası döndürür. Yanıt bu yüzden
 // form alanı değil sayfa taşır.
 func (g *Gateway) CreatePayment(
 	ctx context.Context,
@@ -310,6 +310,10 @@ func (g *Gateway) Verify(
 	ctx context.Context,
 	data anadolupay.VerifyPaymentData,
 ) (anadolupay.VerificationResponse, error) {
+	if err := driver.RejectDuplicateKeys(driverName, data.Payload); err != nil {
+		return anadolupay.VerificationResponse{}, err
+	}
+
 	if g.verifyHash && !g.checkCallbackHash(data.Payload) {
 		return anadolupay.VerificationResponse{}, anadolupay.InvalidSignatureError(driverName, map[string]any{
 			"reason":  "hash_mismatch",
@@ -326,7 +330,7 @@ func (g *Gateway) Verify(
 		}, nil
 	}
 
-	// İkinci adıma ihtiyaç olup olmadığını Craftgate bildirir; beklemede
+	// İkinci adıma ihtiyaç olup olmadığını Craftgate bildirir. Beklemede
 	// değilse provizyon çoktan kapanmıştır.
 	if driver.Pick(data.Payload, "completeStatus") != completeStatusWaiting {
 		return anadolupay.VerificationResponse{
@@ -413,13 +417,13 @@ func (g *Gateway) VerifyWebhookSignature(incoming string, payload map[string]any
 
 // Refund, iade yapar.
 //
-// Craftgate'te iki ayrı uç vardır: /refunds ödemenin tamamını iade
+// Craftgate'te iki ayrı uç vardır. /refunds ödemenin tamamını iade
 // eder, kısmi iade ise işlem (transaction) bazındadır. Kısmi iade için
-// metadata["payment_transaction_id"] verilmelidir; Craftgate bir ödemeyi
+// metadata["payment_transaction_id"] verilmelidir. Craftgate bir ödemeyi
 // birden çok satıcı işlemine bölebildiği için hangi işlemin iade
 // edileceğini paket kendi başına seçemez.
 //
-// Gün içi iptal ayrı bir uç değildir; Craftgate henüz mutabakata
+// Gün içi iptal ayrı bir uç değildir. Craftgate henüz mutabakata
 // girmemiş işlemi kendisi iptal olarak geçer. Bu yüzden sürücü
 // [anadolupay.Canceller] uygulamaz.
 func (g *Gateway) Refund(
@@ -499,7 +503,7 @@ func (g *Gateway) Refund(
 
 // Capture, ön provizyonu tahsile dönüştürür.
 //
-// Buradaki OrderID, Craftgate'in sayısal paymentId değeridir; ön
+// Buradaki OrderID, Craftgate'in sayısal paymentId değeridir. Ön
 // provizyon yanıtındaki id alanından gelir.
 func (g *Gateway) Capture(
 	ctx context.Context,
@@ -523,8 +527,8 @@ func (g *Gateway) Capture(
 
 // Status, ödeme durumunu sorgular.
 //
-// Sayısal bir değer Craftgate paymentId'si sayılır ve doğrudan okunur;
-// aksi hâlde conversationId ile raporlama ucunda aranır.
+// Sayısal bir değer Craftgate paymentId'si sayılır ve doğrudan okunur.
+// Aksi hâlde conversationId ile raporlama ucunda aranır.
 // options["payment_id"] verilirse doğrudan o kullanılır.
 func (g *Gateway) Status(
 	ctx context.Context,
@@ -784,7 +788,7 @@ func (g *Gateway) headers(path, body string) (http.Header, error) {
 
 // signature, API imzasını üretir.
 //
-// İmzaya giren yol **kodlanmamış** hâlidir: sorgu dizgisindeki %20 gibi
+// İmzaya giren yol **kodlanmamış** hâlidir. Sorgu dizgisindeki %20 gibi
 // kaçışlar çözülmeden imzalanırsa banka imzayı reddediyor.
 func (g *Gateway) signature(path, randomKey, body string) string {
 	decoded := path
@@ -807,7 +811,7 @@ func (g *Gateway) signature(path, randomKey, body string) string {
 
 // unwrap, Craftgate zarfını açar.
 //
-// Yanıtlar data zarfı içinde döner; hatalar errors altında gelir ve data
+// Yanıtlar data zarfı içinde döner. Hatalar errors altında gelir ve data
 // hiç bulunmaz.
 func unwrap(response map[string]any) map[string]any {
 	if errors, ok := response["errors"].([]any); ok {
@@ -835,7 +839,7 @@ func firstItem(response map[string]any) map[string]any {
 }
 
 // decodeBase64, hazır 3D sayfasını çözer. Çözülemeyen değer olduğu gibi
-// döndürülür: bozuk bir sayfayı hiç göstermemekten iyidir.
+// döndürülür. Bozuk bir sayfayı hiç göstermemekten iyidir.
 func decodeBase64(value string) string {
 	if value == "" {
 		return ""
@@ -851,7 +855,7 @@ func decodeBase64(value string) string {
 
 // decimalNumber, tutarı Craftgate'in beklediği ondalık sayıya çevirir.
 //
-// Değer kuruş cinsinden tam sayıdan üretilir; ödeme yolunda float
+// Değer kuruş cinsinden tam sayıdan üretilir. Ödeme yolunda float
 // aritmetiği yapılmaz. json.Number ham geçtiği için 199.90 sayı olarak
 // gider, dizgi olarak değil.
 func decimalNumber(amount anadolupay.Money) json.Number {

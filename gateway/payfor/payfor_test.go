@@ -224,8 +224,8 @@ func TestCreatePayment3DHostKartsiz(t *testing.T) {
 	}
 }
 
-// Dönüş imzası 3D form imzasından farklı bir alan sırası kullanıyor;
-// ikisini karıştırmak yalnızca dönüş doğrulamasını bozar.
+// Dönüş imzası 3D form imzasından farklı bir alan sırası kullanıyor.
+// İkisini karıştırmak yalnızca dönüş doğrulamasını bozar.
 func callbackPayload(fields map[string]any) map[string]any {
 	payload := map[string]any{
 		"OrderId":        "ODMTEST1",
@@ -272,7 +272,7 @@ func TestVerifyProvizyonRequestGuidIle(t *testing.T) {
 
 	request := captured.all()[0]
 
-	// Provizyon RequestGuid ile tamamlanır; kart ve tutar gönderilmez.
+	// Provizyon RequestGuid ile tamamlanır. Kart ve tutar gönderilmez.
 	if request["RequestGuid"] != "GUID-1" || request["SecureType"] != "3DModelPayment" {
 		t.Errorf("provizyon alanları yanlış: %v", request)
 	}
@@ -286,22 +286,31 @@ func TestVerifyProvizyonRequestGuidIle(t *testing.T) {
 
 // 3D Pay ve 3D Host modellerinde provizyon istenmez.
 func TestVerify3DPayProvizyonIstemez(t *testing.T) {
-	for _, secureType := range []string{"3DPay", "3DHost"} {
+	cases := []struct {
+		secureType string
+		model      anadolupay.PaymentModel
+	}{
+		{"3DPay", anadolupay.Model3DPay},
+		{"3DHost", anadolupay.Model3DHost},
+	}
+
+	for _, tc := range cases {
 		gateway, captured := stub(t, func(request map[string]any) string { return "" })
 
 		response, err := gateway.Verify(context.Background(), anadolupay.VerifyPaymentData{
-			Payload: callbackPayload(map[string]any{"SecureType": secureType, "TransId": "TRX5"}),
+			Payload: callbackPayload(map[string]any{"SecureType": tc.secureType, "TransId": "TRX5"}),
+			Order:   map[string]any{"payment_model": tc.model},
 		})
 		if err != nil {
-			t.Fatalf("%s: beklenmeyen hata: %v", secureType, err)
+			t.Fatalf("%s: beklenmeyen hata: %v", tc.secureType, err)
 		}
 
 		if !response.Success || response.PaymentID != "TRX5" {
-			t.Errorf("%s: doğrulama başarılı olmalıydı: %+v", secureType, response)
+			t.Errorf("%s: doğrulama başarılı olmalıydı: %+v", tc.secureType, response)
 		}
 
 		if len(captured.all()) != 0 {
-			t.Errorf("%s: gereksiz provizyon isteği atıldı", secureType)
+			t.Errorf("%s: gereksiz provizyon isteği atıldı", tc.secureType)
 		}
 	}
 }
@@ -384,7 +393,7 @@ func TestNonSecurePayment(t *testing.T) {
 		t.Errorf("istek alanları yanlış: %v", request)
 	}
 
-	// PayFor tutarı doğal gösterimle bekler: 100 kuruş => "1".
+	// PayFor tutarı doğal gösterimle bekler. 100 kuruş => "1".
 	if request["PurchAmount"] != "1" {
 		t.Errorf("tutar = %v, beklenen 1", request["PurchAmount"])
 	}

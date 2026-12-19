@@ -144,7 +144,7 @@ func TestNewVarsayilanAdresler(t *testing.T) {
 	}
 }
 
-// 3D akışında sürücü ağa çıkmaz: müşteri tarayıcısının PayTR'ye POST
+// 3D akışında sürücü ağa çıkmaz. Müşteri tarayıcısının PayTR'ye POST
 // edeceği imzalı form döner.
 func TestCreatePayment3D(t *testing.T) {
 	gateway, captured := stub(t, func(path string, fields url.Values) map[string]any {
@@ -225,7 +225,7 @@ func TestCreatePayment3D(t *testing.T) {
 }
 
 // İmza haritadan sırasız okunmadığı için aynı veri her çağrıda aynı
-// imzayı üretmeli. Go'da harita gezinme sırası rastgeledir; sıraya
+// imzayı üretmeli. Go'da harita gezinme sırası rastgeledir. Sıraya
 // dayanan bir imza işlemleri rastgele reddettirirdi.
 func TestPaymentTokenKararli(t *testing.T) {
 	gateway := newGateway(t)
@@ -282,7 +282,7 @@ func TestCreatePaymentBasariAdresiZorunlu(t *testing.T) {
 	}
 }
 
-// Hata adresi verilmezse başarı adresine düşülür: PayTR alanı boş
+// Hata adresi verilmezse başarı adresine düşülür. PayTR alanı boş
 // bırakılmasına izin vermez.
 func TestCreatePaymentHataAdresiBasariyaDuser(t *testing.T) {
 	gateway := newGateway(t)
@@ -569,12 +569,13 @@ func TestRefundTutarsiz(t *testing.T) {
 		return map[string]any{"status": "success", "merchant_oid": "ODMTEST1"}
 	})
 
-	if _, err := gateway.Refund(context.Background(), anadolupay.RefundPaymentData{PaymentID: "ODMTEST1"}); err != nil {
-		t.Fatalf("beklenmeyen hata: %v", err)
+	_, err := gateway.Refund(context.Background(), anadolupay.RefundPaymentData{PaymentID: "ODMTEST1"})
+	if !errors.Is(err, anadolupay.ErrPaymentFailed) {
+		t.Fatalf("tutarsız iadede ErrPaymentFailed beklenirdi, gelen: %v", err)
 	}
 
-	if got := captured.all()[0].fields.Get("return_amount"); got != "0.00" {
-		t.Errorf("tutarsız iadede return_amount = %q, beklenen 0.00", got)
+	if len(captured.all()) != 0 {
+		t.Error("tutarsız iadede bankaya istek atılmamalı")
 	}
 }
 
@@ -583,7 +584,11 @@ func TestRefundReddi(t *testing.T) {
 		return map[string]any{"status": "failed", "err_msg": "İade süresi geçti"}
 	})
 
-	response, err := gateway.Refund(context.Background(), anadolupay.RefundPaymentData{PaymentID: "ODMTEST1"})
+	amount := anadolupay.FromMinorUnits(5000, "TRY")
+	response, err := gateway.Refund(context.Background(), anadolupay.RefundPaymentData{
+		PaymentID: "ODMTEST1",
+		Amount:    &amount,
+	})
 	if err != nil {
 		t.Fatalf("beklenmeyen hata: %v", err)
 	}
@@ -629,7 +634,7 @@ func TestStatus(t *testing.T) {
 	}
 }
 
-// İade edilmiş sipariş PayTR tarafında hâlâ "success" bildirir; iade
+// İade edilmiş sipariş PayTR tarafında hâlâ "success" bildirir. İade
 // yalnızca returned_amount alanından anlaşılır.
 func TestStatusIadeEdilmis(t *testing.T) {
 	gateway, _ := stub(t, func(path string, fields url.Values) map[string]any {
@@ -722,7 +727,7 @@ func TestBinLookup(t *testing.T) {
 		t.Errorf("ticari kart işaretlenmedi: %v", response.Commercial)
 	}
 
-	// Bu uçta imza şeması farklı: BIN öne, üye işyeri numarası arkaya gelir.
+	// Bu uçta imza şeması farklı. BIN öne, üye işyeri numarası arkaya gelir.
 	expected := gateway.sign("411111" + testMerchantID + testMerchantSalt)
 	if captured.all()[0].fields.Get("paytr_token") != expected {
 		t.Error("BIN sorgusu imzası beklenen sırayla hesaplanmadı")
@@ -744,7 +749,7 @@ func TestBinLookupBulunamadi(t *testing.T) {
 	}
 }
 
-// PayTR tutar değil komisyon oranı döner; toplam tutar oran uygulanarak
+// PayTR tutar değil komisyon oranı döner. Toplam tutar oran uygulanarak
 // bulunur.
 func TestInstallmentOptions(t *testing.T) {
 	gateway, captured := stub(t, func(path string, fields url.Values) map[string]any {
@@ -826,7 +831,7 @@ func TestInstallmentOptionsOranYok(t *testing.T) {
 	}
 }
 
-// PayTR bildirimi yalnızca düz metin OK yanıtıyla kapatır; başka bir
+// PayTR bildirimi yalnızca düz metin OK yanıtıyla kapatır. Başka bir
 // gövde dönerse bildirimi saatlerce yeniden gönderir.
 func TestWebhookAcknowledgement(t *testing.T) {
 	gateway := newGateway(t)
