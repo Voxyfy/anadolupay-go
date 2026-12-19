@@ -3,7 +3,7 @@
 `github.com/Voxyfy/anadolupay-go` üzerindeki tüm kayda değer
 değişiklikler bu dosyada tutulur.
 
-## Yayımlanmamış
+## v1.1.0 - 2026-12-19
 
 ### Yeni sürücü — Stripe
 
